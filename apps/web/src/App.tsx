@@ -2,6 +2,7 @@ import type { Role } from '@coursegen/shared';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth/AuthProvider';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePlaceholder } from './pages/HomePlaceholder';
 import { LoginPage } from './pages/LoginPage';
 
@@ -29,9 +30,7 @@ export function App() {
         path="/admin/users"
         element={
           <RequireAuth roles={['admin']}>
-            <main className="page">
-              <h1>Users</h1>
-            </main>
+            <AdminUsersPage />
           </RequireAuth>
         }
       />

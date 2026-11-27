@@ -1,0 +1,155 @@
+.admin-users__back {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.admin-users__search {
+  width: 100%;
+  font: inherit;
+  padding: 10px 16px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  margin-bottom: 12px;
+}
+
+.admin-users__chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 16px;
+}
+
+.chip {
+  flex: none;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: 4px 12px;
+}
+
+.chip--on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.admin-users__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.user-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+
+.user-row__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.user-row__avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--track);
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+}
+
+.user-row__text {
+  display: grid;
+  min-width: 0;
+}
+
+.user-row__text strong,
+.user-row__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-row__email {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.user-row__controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-row__controls select {
+  font: inherit;
+  background: var(--track);
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+}
+
+.user-row__status {
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 52px;
+}
+
+.user-row__error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+}
+
+.switch {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--text-faint);
+  padding: 2px;
+  cursor: pointer;
+  display: flex;
+}
+
+.switch--on {
+  background: var(--confirm);
+  justify-content: flex-end;
+}
+
+.switch:disabled,
+.user-row__controls select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.switch__knob {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+@media (max-width: 520px) {
+  .user-row {
+    grid-template-columns: 1fr;
+  }
+}
