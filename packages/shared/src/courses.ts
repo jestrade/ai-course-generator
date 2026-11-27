@@ -1,0 +1,81 @@
+import { z } from 'zod';
+import { courseStatusSchema } from './courseStatus';
+
+export const levelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
+export type Level = z.infer<typeof levelSchema>;
+
+export const topicStatusSchema = z.enum(['pending', 'ready', 'failed']);
+export type TopicStatus = z.infer<typeof topicStatusSchema>;
+
+export const sectionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: z.string().min(1).max(2000) }),
+  z.object({ type: z.literal('key_idea'), text: z.string().min(1).max(500) }),
+]);
+export type Section = z.infer<typeof sectionSchema>;
+
+export const topicProposalSchema = z.object({
+  title: z.string().min(1).max(120),
+  summary: z.string().min(1).max(300),
+});
+export type TopicProposal = z.infer<typeof topicProposalSchema>;
+
+export const categoryDtoSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  icon: z.string(),
+});
+export type CategoryDto = z.infer<typeof categoryDtoSchema>;
+
+export const createCourseInputSchema = z.object({
+  idea: z.string().trim().min(3).max(500),
+  level: levelSchema,
+  categoryId: z.uuid(),
+});
+export type CreateCourseInput = z.infer<typeof createCourseInputSchema>;
+
+export const chatMessageInputSchema = z.object({
+  content: z.string().trim().min(1).max(1000),
+});
+export type ChatMessageInput = z.infer<typeof chatMessageInputSchema>;
+
+export const chatMessageDtoSchema = z.object({
+  id: z.uuid(),
+  role: z.enum(['user', 'assistant']),
+  content: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type ChatMessageDto = z.infer<typeof chatMessageDtoSchema>;
+
+export const topicDtoSchema = z.object({
+  id: z.uuid(),
+  position: z.number().int().positive(),
+  title: z.string(),
+  summary: z.string(),
+  status: topicStatusSchema,
+  sections: z.array(sectionSchema),
+});
+export type TopicDto = z.infer<typeof topicDtoSchema>;
+
+export const courseSummaryDtoSchema = z.object({
+  id: z.uuid(),
+  title: z.string().nullable(),
+  idea: z.string(),
+  level: levelSchema,
+  category: categoryDtoSchema,
+  status: courseStatusSchema,
+  topicCount: z.number().int().nonnegative(),
+  createdAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullable(),
+});
+export type CourseSummaryDto = z.infer<typeof courseSummaryDtoSchema>;
+
+export const courseDetailDtoSchema = courseSummaryDtoSchema.extend({
+  draftTopics: z.array(topicProposalSchema),
+  messages: z.array(chatMessageDtoSchema),
+  topics: z.array(topicDtoSchema),
+  /** A chat update is in flight: confirm is blocked until it finishes. */
+  updating: z.boolean(),
+  retriesLeft: z.number().int().nonnegative(),
+  error: z.string().nullable(),
+});
+export type CourseDetailDto = z.infer<typeof courseDetailDtoSchema>;

@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import {
+  chatMessageInputSchema,
+  courseDetailDtoSchema,
+  createCourseInputSchema,
+  sectionSchema,
+  topicProposalSchema,
+} from './index';
+
+const CATEGORY_ID = '00000000-0000-4000-8000-000000000001';
+
+describe('createCourseInputSchema', () => {
+  const valid = { idea: 'UX basics', level: 'beginner', categoryId: CATEGORY_ID };
+
+  it('trims the idea', () => {
+    expect(createCourseInputSchema.parse({ ...valid, idea: '  UX  basics ' }).idea).toBe('UX  basics');
+  });
+
+  it.each([
+    ['an idea shorter than 3 characters', { idea: 'ab' }],
+    ['an idea that is only spaces around 2 characters', { idea: '   ab   ' }],
+    ['an idea longer than 500 characters', { idea: 'a'.repeat(501) }],
+    ['a category id that is not a uuid', { categoryId: 'design' }],
+    ['an unknown level', { level: 'expert' }],
+  ])('rejects %s', (_label, override) => {
+    expect(createCourseInputSchema.safeParse({ ...valid, ...override }).success).toBe(false);
+  });
+});
+
+describe('chatMessageInputSchema', () => {
+  it('trims the content', () => {
+    expect(chatMessageInputSchema.parse({ content: '  add a topic  ' }).content).toBe('add a topic');
+  });
+
+  it.each([
+    ['blank content', '   '],
+    ['content longer than 1000 characters', 'a'.repeat(1001)],
+  ])('rejects %s', (_label, content) => {
+    expect(chatMessageInputSchema.safeParse({ content }).success).toBe(false);
+  });
+});
+
+describe('sectionSchema', () => {
+  it('accepts text and key_idea blocks', () => {
+    expect(sectionSchema.safeParse({ type: 'text', text: 'Hello' }).success).toBe(true);
+    expect(sectionSchema.safeParse({ type: 'key_idea', text: 'Remember this' }).success).toBe(true);
+  });
+
+  it.each([
+    ['an unknown block type', { type: 'html', text: '<b>x</b>' }],
+    ['a text block over 2000 characters', { type: 'text', text: 'a'.repeat(2001) }],
+    ['a key_idea block over 500 characters', { type: 'key_idea', text: 'a'.repeat(501) }],
+    ['an empty text block', { type: 'text', text: '' }],
+  ])('rejects %s', (_label, value) => {
+    expect(sectionSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('topicProposalSchema', () => {
+  it('rejects a title longer than 120 characters', () => {
+    expect(topicProposalSchema.safeParse({ title: 'a'.repeat(121), summary: 'ok' }).success).toBe(false);
+  });
+
+  it('rejects a summary longer than 300 characters', () => {
+    expect(topicProposalSchema.safeParse({ title: 'ok', summary: 'a'.repeat(301) }).success).toBe(false);
+  });
+});
+
+describe('courseDetailDtoSchema', () => {
+  it('accepts a draft without a title', () => {
+    const result = courseDetailDtoSchema.safeParse({
+      id: '00000000-0000-4000-8000-0000000000c1',
+      title: null,
+      idea: 'UX basics',
+      level: 'beginner',
+      category: { id: CATEGORY_ID, name: 'Design', icon: '🎨' },
+      status: 'draft',
+      topicCount: 0,
+      createdAt: '2026-11-27T10:00:00.000Z',
+      publishedAt: null,
+      draftTopics: [{ title: 'What is UX?', summary: 'Intro' }],
+      messages: [],
+      topics: [],
+      updating: false,
+      retriesLeft: 3,
+      error: null,
+    });
+    expect(result.success).toBe(true);
+  });
+});
