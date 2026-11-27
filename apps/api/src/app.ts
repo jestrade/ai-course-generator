@@ -1,0 +1,23 @@
+import cookie from '@fastify/cookie';
+import Fastify, { type FastifyInstance } from 'fastify';
+import type { GoogleIdentity } from './auth/googleIdentity';
+import { registerSessionHook } from './auth/sessionHook';
+import type { SessionService } from './db/sessions';
+import type { UserStore } from './db/users';
+import type { Env } from './env';
+import { registerMeRoutes } from './routes/meRoutes';
+
+export interface AppDeps {
+  env: Env;
+  users: UserStore;
+  sessions: SessionService;
+  google: GoogleIdentity;
+}
+
+export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): FastifyInstance {
+  const app = Fastify({ logger: options.logger ?? false });
+  app.register(cookie, { secret: deps.env.sessionSecret });
+  registerSessionHook(app, deps.sessions);
+  registerMeRoutes(app);
+  return app;
+}
