@@ -1,0 +1,17 @@
+{
+  "name": "ai-course-generator",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "concurrently -n api,web \"npm run dev --workspace apps/api\" \"npm run dev --workspace apps/web\"",
+    "check:browser": "npm run check:browser --workspace apps/web"
+  },
+  "devDependencies": {
+    "concurrently": "latest",
+    "typescript": "latest",
+    "vitest": "latest"
+  }
+}
