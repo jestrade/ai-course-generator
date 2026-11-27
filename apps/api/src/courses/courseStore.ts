@@ -65,6 +65,8 @@ export interface CourseStore {
    * is in flight, or it has fewer than 3 draft topics.
    */
   startGeneration(courseId: string, now: Date): Promise<string[] | null>;
+  /** generating -> ready, only once every topic of the course is ready. */
+  completeIfAllTopicsReady(courseId: string): Promise<boolean>;
 }
 
 export const MIN_TOPICS_TO_CONFIRM = 3;
@@ -201,6 +203,16 @@ export function createCourseStore(pool: Pool): CourseStore {
         }
         return ids;
       });
+    },
+
+    async completeIfAllTopicsReady(courseId) {
+      const { rowCount } = await pool.query(
+        `update courses set status = 'ready'
+         where id = $1 and status = 'generating'
+           and not exists (select 1 from topics t where t.course_id = $1 and t.status <> 'ready')`,
+        [courseId],
+      );
+      return rowCount === 1;
     },
   };
 }

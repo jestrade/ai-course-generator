@@ -1,0 +1,57 @@
+import type { FastifyBaseLogger } from 'fastify';
+import { buildTopicContentPrompt, topicContentSchema } from '../ai/prompts/topicContent.v1';
+import type { LlmProvider } from '../ai/provider';
+import type { CourseStore } from '../courses/courseStore';
+import type { TopicStore } from '../courses/topicStore';
+
+export const TOPICS_FAILED_MESSAGE = 'Some topics could not be generated. Please retry.';
+
+export interface TopicContentJob {
+  topicId: string;
+  /** True when the queue will not retry this job again if it fails now. */
+  isLastAttempt: boolean;
+}
+
+/**
+ * Generates one topic's content. Safe to run more than once for the same topic:
+ * a topic that is no longer pending, or whose course is no longer generating, is skipped.
+ */
+export function createTopicContentHandler(deps: {
+  topics: TopicStore;
+  courses: CourseStore;
+  llm: LlmProvider;
+  log?: Pick<FastifyBaseLogger, 'warn'>;
+}): (job: TopicContentJob) => Promise<void> {
+  const { topics, courses, llm } = deps;
+
+  return async ({ topicId, isLastAttempt }) => {
+    const found = await topics.findWithCourse(topicId);
+    if (!found || found.topic.status !== 'pending' || found.course.status !== 'generating') return;
+    const { topic, course } = found;
+
+    try {
+      const content = await llm.generateStructured(
+        buildTopicContentPrompt({
+          courseTitle: course.title ?? '',
+          level: course.level,
+          category: course.categoryName,
+          topicTitle: topic.title,
+          topicSummary: topic.summary,
+          allTopicTitles: found.allTopicTitles,
+          position: topic.position,
+        }),
+        topicContentSchema,
+      );
+      if (await topics.markReady(topicId, content.sections)) {
+        await courses.completeIfAllTopicsReady(course.id);
+      }
+    } catch (error) {
+      deps.log?.warn({ err: error, topicId, isLastAttempt }, 'Topic generation failed');
+      if (isLastAttempt) {
+        await topics.markFailed(topicId);
+        await courses.transition(course.id, ['generating'], 'failed', { error: TOPICS_FAILED_MESSAGE });
+      }
+      throw error;
+    }
+  };
+}
