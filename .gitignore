@@ -4,3 +4,5 @@ dist
 .env
 test-results
 playwright-report
+# Local config written by the Claude desktop app preview pane
+.claude/launch.json
