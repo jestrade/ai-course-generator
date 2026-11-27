@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTestDb } from './testDb';
-import { createUserStore, type GoogleProfile } from './users';
+import { createUserStore, EmailInUseError, type GoogleProfile } from './users';
 
 const db = await withTestDb();
 const users = createUserStore(db.pool);
@@ -46,6 +46,17 @@ describe('upsertFromGoogle', () => {
     await users.update(created.id, { role: 'creator' });
     const again = await users.upsertFromGoogle(profile(), noAdmins);
     expect(again.role).toBe('creator');
+  });
+});
+
+describe('upsertFromGoogle with an email held by another account', () => {
+  it('throws EmailInUseError and leaves the existing account untouched', async () => {
+    await users.upsertFromGoogle(profile({ sub: 'old', name: 'Old Ana' }), noAdmins);
+    await expect(
+      users.upsertFromGoogle(profile({ sub: 'new', name: 'New Ana' }), noAdmins),
+    ).rejects.toBeInstanceOf(EmailInUseError);
+    const all = await users.list({});
+    expect(all.map((u) => u.name)).toEqual(['Old Ana']);
   });
 });
 

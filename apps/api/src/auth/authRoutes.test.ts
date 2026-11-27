@@ -51,12 +51,14 @@ async function startLogin(app: FastifyInstance) {
   return { res, state, cookies: toCookies(res) };
 }
 
-const callback = (app: FastifyInstance, state: string | null, cookies: Cookies) =>
+const callback = (app: FastifyInstance, state: string | null, cookies: Cookies, extra = '') =>
   app.inject({
     method: 'GET',
-    url: `/auth/google/callback?code=abc${state === null ? '' : `&state=${state}`}`,
+    url: `/auth/google/callback?code=abc${state === null ? '' : `&state=${state}`}${extra}`,
     cookies,
   });
+
+const loginErrorUrl = (code: string) => `http://localhost:5173/login?error=${code}`;
 
 describe('GET /auth/google', () => {
   it('redirects to Google with state and sets both signed oauth cookies', async () => {
@@ -96,37 +98,41 @@ describe('GET /auth/google/callback', () => {
     for (const cookie of cleared) expect(cookie.value).toBe('');
   });
 
-  it('rejects a mismatched state with 400 and creates nothing', async () => {
+  it('sends a mismatched state back to the login page and creates nothing', async () => {
     const app = makeApp();
     const { cookies } = await startLogin(app);
     const res = await callback(app, 'attacker-state', cookies);
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ code: 'INVALID_STATE' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('invalid_state'));
     expect(toCookies(res).sid).toBeUndefined();
     expect(await users.list({})).toHaveLength(0);
   });
 
-  it('rejects a callback that carries no cookies', async () => {
+  it('sends a callback that carries no cookies back to the login page', async () => {
     const app = makeApp();
     const { state } = await startLogin(app);
     const res = await callback(app, state, {});
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('invalid_state'));
     expect(await users.list({})).toHaveLength(0);
   });
 
-  it('rejects a callback without a state parameter', async () => {
+  it('sends a callback without a state parameter back to the login page', async () => {
     const app = makeApp();
     const { cookies } = await startLogin(app);
     const res = await callback(app, null, cookies);
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('invalid_state'));
+    expect(toCookies(res).sid).toBeUndefined();
+    expect(await users.list({})).toHaveLength(0);
   });
 
-  it('rejects an unverified Google email with 403 and creates no user or session', async () => {
+  it('sends an unverified Google email back to the login page with no user or session', async () => {
     const app = makeApp({ profile: { emailVerified: false } });
     const { state, cookies } = await startLogin(app);
     const res = await callback(app, state, cookies);
-    expect(res.statusCode).toBe(403);
-    expect(res.json()).toEqual({ code: 'EMAIL_NOT_VERIFIED' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('email_not_verified'));
     expect(toCookies(res).sid).toBeUndefined();
     expect(await users.list({})).toHaveLength(0);
     expect((await db.pool.query('select 1 from sessions')).rowCount).toBe(0);
@@ -143,18 +149,50 @@ describe('GET /auth/google/callback', () => {
     expect(me.json()).toMatchObject({ role: 'admin' });
   });
 
-  it('rejects a disabled account with 403 and sets no sid', async () => {
+  it('sends a disabled account back to the login page and sets no sid', async () => {
     const existing = await users.upsertFromGoogle(baseProfile, new Set());
     await users.update(existing.id, { active: false });
     const app = makeApp();
     const { state, cookies } = await startLogin(app);
     const res = await callback(app, state, cookies);
-    expect(res.statusCode).toBe(403);
-    expect(res.json()).toEqual({ code: 'ACCOUNT_DISABLED' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('account_disabled'));
     expect(toCookies(res).sid).toBeUndefined();
   });
 
-  it('returns 400 SIGN_IN_FAILED when Google rejects the code', async () => {
+  it('sends an email already held by another Google account back to the login page', async () => {
+    await users.upsertFromGoogle({ ...baseProfile, sub: 'old-sub', name: 'Old Ana' }, new Set());
+    const app = makeApp({ profile: { sub: 'new-sub' } });
+    const { state, cookies } = await startLogin(app);
+    const res = await callback(app, state, cookies);
+
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('email_in_use'));
+    expect(toCookies(res).sid).toBeUndefined();
+    const all = await users.list({});
+    expect(all.map((u) => u.name)).toEqual(['Old Ana']);
+  });
+
+  it('hands every callback parameter, including iss, to the Google identity', async () => {
+    let received: Record<string, string> | undefined;
+    const google: GoogleIdentity = {
+      authorizationUrl: ({ state }) => `https://accounts.example.test/auth?state=${state}`,
+      exchange: async (input) => {
+        received = input.params;
+        return baseProfile;
+      },
+    };
+    const app = makeApp({ google });
+    const { state, cookies } = await startLogin(app);
+    await callback(app, state, cookies, '&iss=https%3A%2F%2Faccounts.google.com&scope=openid');
+    expect(received).toMatchObject({
+      code: 'abc',
+      iss: 'https://accounts.google.com',
+      scope: 'openid',
+    });
+  });
+
+  it('sends a rejected code back to the login page as sign_in_failed', async () => {
     const google: GoogleIdentity = {
       authorizationUrl: ({ state }) => `https://accounts.example.test/auth?state=${state}`,
       exchange: async () => {
@@ -164,8 +202,9 @@ describe('GET /auth/google/callback', () => {
     const app = makeApp({ google });
     const { state, cookies } = await startLogin(app);
     const res = await callback(app, state, cookies);
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ code: 'SIGN_IN_FAILED' });
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.location).toBe(loginErrorUrl('sign_in_failed'));
+    expect(toCookies(res).sid).toBeUndefined();
   });
 
   it('sends the user back to the login page when they cancel at Google', async () => {

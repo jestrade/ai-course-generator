@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AppDeps } from '../app';
+import { EmailInUseError } from '../db/users';
 import { SESSION_COOKIE } from './sessionHook';
 
 const STATE_COOKIE = 'oauth_state';
@@ -32,6 +33,11 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AppDeps): void {
     reply.clearCookie(VERIFIER_COOKIE, { ...cookieBase, path: '/auth' });
   };
 
+  // The callback is a top-level browser navigation, so failures go back to the
+  // login page (which explains them) instead of showing a raw JSON body.
+  const failSignIn = (reply: FastifyReply, code: string) =>
+    reply.redirect(`${env.appBaseUrl}/login?error=${code}`, 302);
+
   app.get('/auth/google', async (_request, reply) => {
     const state = randomToken();
     const codeVerifier = randomToken();
@@ -48,24 +54,33 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AppDeps): void {
     clearOauthCookies(reply);
 
     if (!query.state || !expectedState || !codeVerifier || !sameString(query.state, expectedState)) {
-      return reply.code(400).send({ code: 'INVALID_STATE' });
+      return failSignIn(reply, 'invalid_state');
     }
-    if (query.error || !query.code) {
-      return reply.redirect(`${env.appBaseUrl}/login?error=access_denied`, 302);
-    }
+    if (query.error || !query.code) return failSignIn(reply, 'access_denied');
 
+    const params = Object.fromEntries(
+      Object.entries(request.query as Record<string, unknown>).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    );
     let profile;
     try {
-      profile = await google.exchange({ code: query.code, codeVerifier, redirectUri });
+      profile = await google.exchange({ code: query.code, codeVerifier, redirectUri, params });
     } catch (error) {
       request.log.warn({ err: error }, 'Google code exchange failed');
-      return reply.code(400).send({ code: 'SIGN_IN_FAILED' });
+      return failSignIn(reply, 'sign_in_failed');
     }
 
-    if (!profile.emailVerified) return reply.code(403).send({ code: 'EMAIL_NOT_VERIFIED' });
+    if (!profile.emailVerified) return failSignIn(reply, 'email_not_verified');
 
-    const user = await users.upsertFromGoogle(profile, env.adminEmails);
-    if (!user.active) return reply.code(403).send({ code: 'ACCOUNT_DISABLED' });
+    let user;
+    try {
+      user = await users.upsertFromGoogle(profile, env.adminEmails);
+    } catch (error) {
+      if (error instanceof EmailInUseError) return failSignIn(reply, 'email_in_use');
+      throw error;
+    }
+    if (!user.active) return failSignIn(reply, 'account_disabled');
 
     const session = await sessions.create(user.id);
     reply.setCookie(SESSION_COOKIE, session.id, { ...cookieBase, path: '/', expires: session.expiresAt });

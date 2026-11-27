@@ -25,8 +25,21 @@ describe('LoginPage', () => {
     expect(screen.getByText('New accounts start as students.')).toBeInTheDocument();
   });
 
-  it('explains a cancelled or failed sign-in', () => {
-    renderAt('/login?error=access_denied');
-    expect(screen.getByRole('alert')).toHaveTextContent(/sign-in was cancelled/i);
+  it.each([
+    ['access_denied', /sign-in was cancelled/i],
+    ['account_disabled', /account has been disabled/i],
+    ['email_not_verified', /verify your google email/i],
+    ['email_in_use', /already linked to another google account/i],
+    ['invalid_state', /sign-in session expired/i],
+    ['sign_in_failed', /sign-in failed/i],
+    ['something_unexpected', /sign-in failed/i],
+  ])('explains the %s error in its own words', (code, message) => {
+    renderAt(`/login?error=${code}`);
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+  });
+
+  it('shows no alert when there is no error', () => {
+    renderAt('/login');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

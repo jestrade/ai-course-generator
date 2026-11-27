@@ -5,7 +5,20 @@ import type { Env } from '../env';
 
 export interface GoogleIdentity {
   authorizationUrl(input: { state: string; codeVerifier: string; redirectUri: string }): string;
-  exchange(input: { code: string; codeVerifier: string; redirectUri: string }): Promise<GoogleProfile>;
+  /** `params` are all query parameters Google sent back (code, iss, scope, ...). */
+  exchange(input: {
+    code: string;
+    codeVerifier: string;
+    redirectUri: string;
+    params: Record<string, string>;
+  }): Promise<GoogleProfile>;
+}
+
+/** Rebuilds the callback URL Google redirected to, so openid-client can check `iss` and friends. */
+export function buildCallbackUrl(redirectUri: string, params: Record<string, string>): URL {
+  const url = new URL(redirectUri);
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url;
 }
 
 const GOOGLE_ISSUER = 'https://accounts.google.com';
@@ -46,9 +59,8 @@ export function createGoogleIdentity(
       return url.toString();
     },
 
-    async exchange({ code, codeVerifier, redirectUri }) {
-      const callbackUrl = new URL(redirectUri);
-      callbackUrl.searchParams.set('code', code);
+    async exchange({ code, codeVerifier, redirectUri, params }) {
+      const callbackUrl = buildCallbackUrl(redirectUri, { ...params, code });
       const tokens = await client.authorizationCodeGrant(await getConfiguration(), callbackUrl, {
         pkceCodeVerifier: codeVerifier,
         // The route has already compared `state` with the signed cookie.
