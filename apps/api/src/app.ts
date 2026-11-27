@@ -2,7 +2,12 @@ import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { AiGenerationError, AiNotConfiguredError, type LlmProvider } from './ai/provider';
 import { registerAuthRoutes } from './auth/authRoutes';
-import { AiRateLimitedError } from './rateLimit/aiRateLimiter';
+import type { CategoryStore } from './courses/categoryStore';
+import type { CourseStore } from './courses/courseStore';
+import { createDraftingService } from './courses/draftingService';
+import { CourseError } from './courses/errors';
+import { AiRateLimitedError, type AiRateLimiter } from './rateLimit/aiRateLimiter';
+import { registerCourseRoutes } from './routes/courseRoutes';
 import type { GoogleIdentity } from './auth/googleIdentity';
 import { registerSessionHook } from './auth/sessionHook';
 import type { SessionService } from './db/sessions';
@@ -18,12 +23,18 @@ export interface AppDeps {
   sessions: SessionService;
   google: GoogleIdentity;
   llm: LlmProvider;
+  courses: CourseStore;
+  categories: CategoryStore;
+  rateLimiter: AiRateLimiter;
 }
 
 export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cookie, { secret: deps.env.sessionSecret });
   app.setErrorHandler((error, request, reply) => {
+    if (error instanceof CourseError) {
+      return reply.code(error.statusCode).send({ code: error.code });
+    }
     if (error instanceof AiNotConfiguredError) {
       return reply.code(503).send({ code: 'AI_NOT_CONFIGURED' });
     }
@@ -39,6 +50,11 @@ export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Fas
   registerSessionHook(app, deps.sessions);
   registerAuthRoutes(app, deps);
   registerMeRoutes(app, deps.llm);
+  registerCourseRoutes(app, {
+    courses: deps.courses,
+    categories: deps.categories,
+    drafting: createDraftingService(deps),
+  });
   registerAdminUserRoutes(app, createUserAdminService(deps.users));
   return app;
 }

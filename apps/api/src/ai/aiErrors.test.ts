@@ -5,6 +5,7 @@ import { createFakeGoogleIdentity } from '../auth/testing';
 import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
+import { createTestDeps } from '../test/testDeps';
 import { createTestEnv } from '../test/testEnv';
 import { AiRateLimitedError } from '../rateLimit/aiRateLimiter';
 import { AiGenerationError } from './provider';
@@ -13,6 +14,7 @@ import { createUnavailableProvider } from './unavailableProvider';
 const db = await withTestDb();
 const llm = createUnavailableProvider();
 const app = buildApp({
+  ...createTestDeps(db.pool),
   env: createTestEnv(),
   users: createUserStore(db.pool),
   sessions: createSessionService(db.pool),

@@ -6,12 +6,14 @@ import { createFakeGoogleIdentity } from '../auth/testing';
 import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
+import { createTestDeps } from '../test/testDeps';
 import { createTestEnv } from '../test/testEnv';
 
 const db = await withTestDb();
 const users = createUserStore(db.pool);
 const sessions = createSessionService(db.pool);
 const app = buildApp({
+  ...createTestDeps(db.pool),
   env: createTestEnv(),
   users,
   sessions,

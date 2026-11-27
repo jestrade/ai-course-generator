@@ -5,6 +5,7 @@ import { buildApp } from '../app';
 import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
 import { createUserStore, type GoogleProfile } from '../db/users';
+import { createTestDeps } from '../test/testDeps';
 import { createTestEnv } from '../test/testEnv';
 import type { GoogleIdentity } from './googleIdentity';
 import { createFakeGoogleIdentity } from './testing';
@@ -33,6 +34,7 @@ function makeApp(options: {
   google?: GoogleIdentity;
 } = {}) {
   const app = buildApp({
+    ...createTestDeps(db.pool),
     env: createTestEnv(options.env),
     users,
     sessions,

@@ -6,6 +6,7 @@ import { requireRole } from '../auth/requireRole';
 import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
 import { createUserStore, type GoogleProfile } from '../db/users';
+import { createTestDeps } from '../test/testDeps';
 import { createTestEnv } from '../test/testEnv';
 
 const db = await withTestDb();
@@ -14,6 +15,7 @@ const sessions = createSessionService(db.pool);
 const profile: GoogleProfile = { sub: 's', email: 'a@x.com', emailVerified: true, name: 'A' };
 
 const app = buildApp({
+  ...createTestDeps(db.pool),
   env: createTestEnv(),
   users,
   sessions,
@@ -21,6 +23,7 @@ const app = buildApp({
   llm: createUnavailableProvider(),
 });
 const appWithAi = buildApp({
+  ...createTestDeps(db.pool),
   env: createTestEnv(),
   users,
   sessions,

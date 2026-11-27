@@ -1,6 +1,9 @@
 import { createLlmProvider } from './ai/createLlmProvider';
 import { buildApp } from './app';
 import { createGoogleIdentity } from './auth/googleIdentity';
+import { createCategoryStore } from './courses/categoryStore';
+import { createCourseStore } from './courses/courseStore';
+import { createAiRateLimiter } from './rateLimit/aiRateLimiter';
 import { runMigrations } from './db/migrate';
 import { createPool } from './db/pool';
 import { createSessionService } from './db/sessions';
@@ -19,6 +22,9 @@ const app = buildApp(
     sessions: createSessionService(pool),
     google: createGoogleIdentity(env),
     llm,
+    courses: createCourseStore(pool),
+    categories: createCategoryStore(pool),
+    rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
   },
   { logger: true },
 );
