@@ -1,5 +1,6 @@
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerAuthRoutes } from './auth/authRoutes';
 import type { GoogleIdentity } from './auth/googleIdentity';
 import { registerSessionHook } from './auth/sessionHook';
 import type { SessionService } from './db/sessions';
@@ -18,6 +19,7 @@ export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Fas
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cookie, { secret: deps.env.sessionSecret });
   registerSessionHook(app, deps.sessions);
+  registerAuthRoutes(app, deps);
   registerMeRoutes(app);
   return app;
 }
