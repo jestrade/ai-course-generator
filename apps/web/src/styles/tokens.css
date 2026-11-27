@@ -1,0 +1,23 @@
+:root {
+  --bg: #fff7ed;
+  --surface: #ffffff;
+  --text: #1c1917;
+  --text-muted: #9a3412;
+  --text-faint: #a8a29e;
+  --primary: #f97316;
+  --primary-dark: #c2410c;
+  --confirm: #22c55e;
+  --confirm-dark: #15803d;
+  --star: #fde68a;
+  --track: #ffedd5;
+  --border: #fed7aa;
+  --danger: #dc2626;
+
+  --radius-card: 16px;
+  --radius-control: 14px;
+  --radius-pill: 999px;
+  --shadow-card: 0 3px 0 var(--border);
+  --shadow-button: 0 3px 0 var(--primary-dark);
+
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
