@@ -6,7 +6,9 @@ import { registerSessionHook } from './auth/sessionHook';
 import type { SessionService } from './db/sessions';
 import type { UserStore } from './db/users';
 import type { Env } from './env';
+import { registerAdminUserRoutes } from './routes/adminUserRoutes';
 import { registerMeRoutes } from './routes/meRoutes';
+import { createUserAdminService } from './services/userAdminService';
 
 export interface AppDeps {
   env: Env;
@@ -21,5 +23,6 @@ export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Fas
   registerSessionHook(app, deps.sessions);
   registerAuthRoutes(app, deps);
   registerMeRoutes(app);
+  registerAdminUserRoutes(app, createUserAdminService(deps.users));
   return app;
 }
