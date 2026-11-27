@@ -11,6 +11,7 @@ export interface Env {
   adminEmails: ReadonlySet<string>;
   secureCookies: boolean;
   ai: AiConfig;
+  aiRateLimitPerHour: number;
 }
 
 const rawSchema = z.object({
@@ -21,6 +22,10 @@ const rawSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   APP_BASE_URL: z.url(),
   ADMIN_EMAILS: z.string().default(''),
+  AI_RATE_LIMIT_PER_HOUR: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.coerce.number().int().positive().default(20),
+  ),
 });
 
 export function loadEnv(raw: Record<string, string | undefined>): Env {
@@ -46,5 +51,6 @@ export function loadEnv(raw: Record<string, string | undefined>): Env {
     ),
     secureCookies: env.APP_BASE_URL.startsWith('https://'),
     ai: loadAiConfig(raw),
+    aiRateLimitPerHour: env.AI_RATE_LIMIT_PER_HOUR,
   };
 }

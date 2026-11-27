@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { AiGenerationError, AiNotConfiguredError, type LlmProvider } from './ai/provider';
 import { registerAuthRoutes } from './auth/authRoutes';
+import { AiRateLimitedError } from './rateLimit/aiRateLimiter';
 import type { GoogleIdentity } from './auth/googleIdentity';
 import { registerSessionHook } from './auth/sessionHook';
 import type { SessionService } from './db/sessions';
@@ -25,6 +26,9 @@ export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Fas
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AiNotConfiguredError) {
       return reply.code(503).send({ code: 'AI_NOT_CONFIGURED' });
+    }
+    if (error instanceof AiRateLimitedError) {
+      return reply.code(429).send({ code: 'AI_RATE_LIMITED' });
     }
     if (error instanceof AiGenerationError) {
       request.log.warn({ err: error }, 'AI generation failed');

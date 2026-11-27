@@ -6,6 +6,7 @@ import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
 import { createTestEnv } from '../test/testEnv';
+import { AiRateLimitedError } from '../rateLimit/aiRateLimiter';
 import { AiGenerationError } from './provider';
 import { createUnavailableProvider } from './unavailableProvider';
 
@@ -21,6 +22,9 @@ const app = buildApp({
 app.get('/test/ai-needed', async () => llm.generateStructured('hello', z.string()));
 app.get('/test/ai-fails', async () => {
   throw new AiGenerationError('internal detail: prompt text and stack');
+});
+app.get('/test/rate-limited', async () => {
+  throw new AiRateLimitedError();
 });
 app.get('/test/other-error', async () => {
   throw new Error('plain bug');
@@ -43,6 +47,12 @@ describe('AI error mapping', () => {
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({ code: 'AI_FAILED' });
     expect(res.body).not.toContain('internal detail');
+  });
+
+  it('answers 429 AI_RATE_LIMITED when the creator is over the hourly limit', async () => {
+    const res = await app.inject({ method: 'GET', url: '/test/rate-limited' });
+    expect(res.statusCode).toBe(429);
+    expect(res.json()).toEqual({ code: 'AI_RATE_LIMITED' });
   });
 
   it('leaves other errors to Fastify as a 500', async () => {

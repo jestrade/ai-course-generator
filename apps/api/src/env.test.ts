@@ -21,6 +21,16 @@ describe('loadEnv', () => {
     expect(env.port).toBe(3000);
   });
 
+  it('defaults the AI rate limit to 20 per hour', () => {
+    expect(loadEnv(valid).aiRateLimitPerHour).toBe(20);
+    expect(loadEnv({ ...valid, AI_RATE_LIMIT_PER_HOUR: '5' }).aiRateLimitPerHour).toBe(5);
+    expect(loadEnv({ ...valid, AI_RATE_LIMIT_PER_HOUR: '' }).aiRateLimitPerHour).toBe(20);
+  });
+
+  it.each(['0', 'abc', '-1', '2.5'])('rejects AI_RATE_LIMIT_PER_HOUR=%s', (value) => {
+    expect(() => loadEnv({ ...valid, AI_RATE_LIMIT_PER_HOUR: value })).toThrow(/AI_RATE_LIMIT_PER_HOUR/);
+  });
+
   it('reports no AI provider when none is configured', () => {
     expect(loadEnv(valid).ai).toEqual({ provider: 'none' });
   });
