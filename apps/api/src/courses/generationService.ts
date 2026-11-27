@@ -39,13 +39,13 @@ export function createGenerationService(deps: {
   };
 
   /** Enqueues after the status change committed; if that fails, the course becomes retryable. */
-  const enqueueOrFail = async (courseId: string, topicIds: string[]) => {
+  const enqueueOrFail = async (courseId: string, topicIds: string[], generation: number) => {
     if (topicIds.length === 0) {
       await courses.transition(courseId, ['generating'], 'ready');
       return;
     }
     try {
-      await queue.enqueueTopicContent(topicIds);
+      await queue.enqueueTopicContent(topicIds, generation);
     } catch (error) {
       deps.log?.error({ err: error, courseId }, 'Could not enqueue topic generation');
       await courses.transition(courseId, ['generating'], 'failed', { error: START_FAILED_MESSAGE });
@@ -64,7 +64,7 @@ export function createGenerationService(deps: {
         const latest = await load(creatorId, courseId);
         throw latest.status === 'draft' ? new UpdateInProgressError() : new InvalidTransitionError();
       }
-      await enqueueOrFail(courseId, topicIds);
+      await enqueueOrFail(courseId, topicIds, course.retryCount);
       return load(creatorId, courseId);
     },
 
@@ -76,9 +76,12 @@ export function createGenerationService(deps: {
       const moved = await courses.transition(courseId, ['failed'], 'generating', {
         error: null,
         incrementRetry: true,
+        generationStartedAt: now(),
       });
       if (!moved) throw new InvalidTransitionError();
-      await enqueueOrFail(courseId, await topics.resetForRetry(courseId));
+      // The new run's number; jobs still queued from the previous run will see a mismatch and stop.
+      const generation = course.retryCount + 1;
+      await enqueueOrFail(courseId, await topics.resetForRetry(courseId), generation);
       return load(creatorId, courseId);
     },
 

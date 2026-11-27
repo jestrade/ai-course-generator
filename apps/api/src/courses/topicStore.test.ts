@@ -78,6 +78,41 @@ describe('courses.startGeneration', () => {
     await courses.beginProposal(id, now);
     expect(await courses.startGeneration(id, now)).toBeNull();
     expect(await topics.listForCourse(id)).toHaveLength(0);
+    // ...but a stale update (older than 5 minutes) no longer blocks confirm.
+    expect(await courses.startGeneration(id, new Date(now.getTime() + 6 * 60_000))).toHaveLength(3);
+  });
+});
+
+describe('courses.failStalledGenerations', () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it('fails a generation with no progress for longer than the stall limit', async () => {
+    const { courseId, topicIds, creatorId } = await generatingCourse();
+    await topics.markReady(topicIds[0]!, sections);
+    const later = new Date(Date.now() + HOUR + 60_000);
+
+    expect(await courses.failStalledGenerations(later, HOUR)).toBe(1);
+    expect(await courses.findForCreator(courseId, creatorId)).toMatchObject({
+      status: 'failed',
+      error: 'Generation stopped unexpectedly. Please retry.',
+    });
+    expect((await topics.listForCourse(courseId)).map((t) => t.status)).toEqual(['ready', 'failed', 'failed']);
+  });
+
+  it('leaves a generation alone while topics keep finishing', async () => {
+    const { courseId, topicIds, creatorId } = await generatingCourse();
+    const soon = new Date(Date.now() + HOUR / 2);
+    expect(await courses.failStalledGenerations(soon, HOUR)).toBe(0);
+    await topics.markReady(topicIds[0]!, sections);
+    expect(await courses.failStalledGenerations(new Date(Date.now() + HOUR - 60_000), HOUR)).toBe(0);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('generating');
+  });
+
+  it('never touches courses that are not generating', async () => {
+    const { courseId, creatorId } = await generatingCourse();
+    await courses.transition(courseId, ['generating'], 'ready');
+    expect(await courses.failStalledGenerations(new Date(Date.now() + 10 * HOUR), HOUR)).toBe(0);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('ready');
   });
 });
 
@@ -112,7 +147,14 @@ describe('topic store', () => {
     const found = await topics.findWithCourse(topicIds[1]!);
     expect(found).toMatchObject({
       topic: { id: topicIds[1], courseId, position: 2, title: 'Two', status: 'pending' },
-      course: { id: courseId, status: 'generating', title: 'Course', level: 'beginner', categoryName: 'Business' },
+      course: {
+        id: courseId,
+        status: 'generating',
+        title: 'Course',
+        level: 'beginner',
+        categoryName: 'Business',
+        generation: 0,
+      },
       allTopicTitles: ['One', 'Two', 'Three'],
     });
     expect(await topics.findWithCourse('00000000-0000-4000-8000-000000000000')).toBeNull();

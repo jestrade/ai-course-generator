@@ -89,7 +89,7 @@ describe('pg-boss queue', () => {
       pollingIntervalSeconds: 0.5,
     });
 
-    await queue.enqueueTopicContent(topicIds);
+    await queue.enqueueTopicContent(topicIds, 0);
 
     await waitFor(async () => (await status()) === 'ready');
     const { rows } = await db.pool.query(`select status from topics order by position`);
@@ -104,7 +104,7 @@ describe('pg-boss queue', () => {
       pollingIntervalSeconds: 0.5,
     });
 
-    await queue.enqueueTopicContent([topicIds[0]!]);
+    await queue.enqueueTopicContent([topicIds[0]!], 0);
 
     await waitFor(async () => (await status()) === 'failed');
     const { rows } = await db.pool.query(`select status from topics where id = $1`, [topicIds[0]]);

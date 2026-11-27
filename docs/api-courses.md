@@ -31,6 +31,8 @@ draft --confirm--> generating --all topics ready--> ready --publish--> published
 - **draft:** chat changes are allowed. While an update is running, `updating` is `true`, and both confirm and a second message answer `409 UPDATE_IN_PROGRESS`. An update that never finished (for example after a crash) stops counting after 5 minutes.
 - **generating:** one background job per topic (pg-boss queue `topic-content`), each retried up to 3 times with exponential backoff starting at 10 s.
 - **failed:** `error` explains what happened and `retriesLeft` counts down from 3.
+- **Stalled runs:** if a `generating` course makes no progress for 60 minutes (for example because the server was killed mid-job), a sweeper that runs every 5 minutes marks it `failed` with "Generation stopped unexpectedly. Please retry."
+- **Jobs from an earlier run:** each job carries the run number (the course's retry count). After a retry, jobs still queued from the previous run do nothing.
 
 ## Following progress
 

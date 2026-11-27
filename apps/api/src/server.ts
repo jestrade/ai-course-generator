@@ -46,9 +46,35 @@ await queue.startWorker(createTopicContentHandler({ topics, courses, llm, log: a
 app.log.info(llm.available ? `AI provider: ${llm.name}` : 'AI disabled: no provider configured');
 app.log.info('Topic generation worker started');
 
+// A run can stop without any job failing it (process killed, job expired). Courses with no
+// progress for an hour are failed so the creator can retry instead of waiting forever.
+const STALL_MS = 60 * 60 * 1000;
+const sweeper = setInterval(() => {
+  courses
+    .failStalledGenerations(new Date(), STALL_MS)
+    .then((count) => count > 0 && app.log.warn({ count }, 'Failed stalled course generations'))
+    .catch((error: unknown) => app.log.error({ err: error }, 'Stall sweep failed'));
+}, 5 * 60 * 1000);
+sweeper.unref();
+
 app.addHook('onClose', async () => {
+  clearInterval(sweeper);
   await queue.stop();
   await pool.end();
 });
+
+// Without this, a deploy or Ctrl+C would skip onClose and abandon running jobs mid-flight.
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    app.log.info({ signal }, 'Shutting down');
+    app
+      .close()
+      .then(() => process.exit(0))
+      .catch((error: unknown) => {
+        app.log.error({ err: error }, 'Shutdown failed');
+        process.exit(1);
+      });
+  });
+}
 
 await app.listen({ port: env.port, host: process.env.HOST ?? '127.0.0.1' });

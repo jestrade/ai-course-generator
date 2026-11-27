@@ -41,7 +41,17 @@ export interface TransitionPatch {
   error?: string | null;
   incrementRetry?: boolean;
   publishedAt?: Date | null;
+  /** Marks the start of a new generation run (used to detect stalled runs). */
+  generationStartedAt?: Date;
 }
+
+/** The update slot a chat request holds: the course as of taking it, and the token that proves ownership. */
+export interface ProposalSlot {
+  course: CourseRow;
+  token: Date;
+}
+
+export const STALLED_MESSAGE = 'Generation stopped unexpectedly. Please retry.';
 
 export interface CourseStore {
   createDraft(input: {
@@ -56,8 +66,13 @@ export interface CourseStore {
   findForCreator(courseId: string, creatorId: string): Promise<CourseRow | null>;
   listForCreator(creatorId: string): Promise<CourseRow[]>;
   messages(courseId: string): Promise<ChatMessageDto[]>;
-  beginProposal(courseId: string, now: Date): Promise<boolean>;
-  finishProposal(courseId: string, result: ProposalResult | null): Promise<void>;
+  /** Takes the course's update slot (null when it is a non-draft or another update holds it). */
+  beginProposal(courseId: string, now: Date): Promise<ProposalSlot | null>;
+  /**
+   * Releases the slot, storing `result` if given. Writes nothing and returns false when the
+   * slot was taken over by a newer request (token mismatch) or the course left `draft`.
+   */
+  finishProposal(courseId: string, token: Date, result: ProposalResult | null): Promise<boolean>;
   transition(courseId: string, from: CourseStatus[], to: CourseStatus, patch?: TransitionPatch): Promise<boolean>;
   /**
    * Confirm: draft -> generating and one pending topic per draft topic, in one transaction.
@@ -67,6 +82,11 @@ export interface CourseStore {
   startGeneration(courseId: string, now: Date): Promise<string[] | null>;
   /** generating -> ready, only once every topic of the course is ready. */
   completeIfAllTopicsReady(courseId: string): Promise<boolean>;
+  /**
+   * Fails `generating` courses with no progress (run start or any topic change) for `stallMs`:
+   * their pending topics become failed so the creator can retry. Returns how many it failed.
+   */
+  failStalledGenerations(now: Date, stallMs: number): Promise<number>;
 }
 
 export const MIN_TOPICS_TO_CONFIRM = 3;
@@ -125,21 +145,34 @@ export function createCourseStore(pool: Pool): CourseStore {
     },
 
     async beginProposal(courseId, now) {
+      if (!isUuid(courseId)) return null;
       const { rowCount } = await pool.query(
         `update courses set proposing_since = $2
          where id = $1 and status = 'draft'
            and (proposing_since is null or proposing_since < $3)`,
         [courseId, now, new Date(now.getTime() - PROPOSAL_STALE_MS)],
       );
-      return rowCount === 1;
+      if (rowCount !== 1) return null;
+      // Read after taking the slot: nobody else can change the outline while we hold it.
+      const { rows } = await pool.query<CourseRow>(`${selectCourse} where c.id = $1`, [courseId]);
+      return { course: rows[0]!, token: now };
     },
 
-    async finishProposal(courseId, result) {
+    async finishProposal(courseId, token, result) {
+      const owned = `id = $1 and proposing_since = $2 and status = 'draft'`;
       if (!result) {
-        await pool.query('update courses set proposing_since = null where id = $1', [courseId]);
-        return;
+        const { rowCount } = await pool.query(`update courses set proposing_since = null where ${owned}`, [
+          courseId,
+          token,
+        ]);
+        return rowCount === 1;
       }
-      await withTransaction(pool, async (client) => {
+      return withTransaction(pool, async (client) => {
+        const { rowCount } = await client.query(
+          `update courses set title = $3, draft_topics = $4, proposing_since = null where ${owned}`,
+          [courseId, token, result.title, JSON.stringify(result.draftTopics)],
+        );
+        if (rowCount !== 1) return false;
         await client.query(`insert into chat_messages (course_id, role, content) values ($1, 'user', $2)`, [
           courseId,
           result.userMessage,
@@ -148,10 +181,7 @@ export function createCourseStore(pool: Pool): CourseStore {
           courseId,
           result.reply,
         ]);
-        await client.query(
-          'update courses set title = $2, draft_topics = $3, proposing_since = null where id = $1',
-          [courseId, result.title, JSON.stringify(result.draftTopics)],
-        );
+        return true;
       });
     },
 
@@ -165,7 +195,8 @@ export function createCourseStore(pool: Pool): CourseStore {
            status = $2,
            error = case when $3::boolean then $4 else error end,
            retry_count = retry_count + case when $5::boolean then 1 else 0 end,
-           published_at = case when $6::boolean then $7::timestamptz else published_at end
+           published_at = case when $6::boolean then $7::timestamptz else published_at end,
+           generation_started_at = coalesce($9::timestamptz, generation_started_at)
          where id = $1 and status = any($8::text[])`,
         [
           courseId,
@@ -176,6 +207,7 @@ export function createCourseStore(pool: Pool): CourseStore {
           'publishedAt' in patch,
           patch.publishedAt ?? null,
           from,
+          patch.generationStartedAt ?? null,
         ],
       );
       return rowCount === 1;
@@ -184,12 +216,12 @@ export function createCourseStore(pool: Pool): CourseStore {
     startGeneration(courseId, now) {
       return withTransaction(pool, async (client) => {
         const { rows } = await client.query<{ draftTopics: TopicProposal[] }>(
-          `update courses set status = 'generating', proposing_since = null
+          `update courses set status = 'generating', proposing_since = null, generation_started_at = $4
            where id = $1 and status = 'draft'
              and (proposing_since is null or proposing_since < $2)
              and jsonb_array_length(draft_topics) >= $3
            returning draft_topics as "draftTopics"`,
-          [courseId, new Date(now.getTime() - PROPOSAL_STALE_MS), MIN_TOPICS_TO_CONFIRM],
+          [courseId, new Date(now.getTime() - PROPOSAL_STALE_MS), MIN_TOPICS_TO_CONFIRM, now],
         );
         const draft = rows[0];
         if (!draft) return null;
@@ -213,6 +245,28 @@ export function createCourseStore(pool: Pool): CourseStore {
         [courseId],
       );
       return rowCount === 1;
+    },
+
+    failStalledGenerations(now, stallMs) {
+      return withTransaction(pool, async (client) => {
+        const { rows } = await client.query<{ id: string }>(
+          `update courses c set status = 'failed', error = $2
+           where c.status = 'generating'
+             and greatest(
+                   coalesce(c.generation_started_at, c.created_at),
+                   (select max(t.updated_at) from topics t where t.course_id = c.id)
+                 ) < $1
+           returning c.id`,
+          [new Date(now.getTime() - stallMs), STALLED_MESSAGE],
+        );
+        if (rows.length === 0) return 0;
+        await client.query(
+          `update topics set status = 'failed', updated_at = clock_timestamp()
+           where course_id = any($1::uuid[]) and status = 'pending'`,
+          [rows.map((row) => row.id)],
+        );
+        return rows.length;
+      });
     },
   };
 }

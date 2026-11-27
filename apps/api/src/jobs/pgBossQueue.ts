@@ -37,8 +37,8 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
   }
 
   return {
-    async enqueueTopicContent(topicIds) {
-      for (const topicId of topicIds) await boss.send(TOPIC_CONTENT_QUEUE, { topicId });
+    async enqueueTopicContent(topicIds, generation) {
+      for (const topicId of topicIds) await boss.send(TOPIC_CONTENT_QUEUE, { topicId, generation });
     },
 
     async startWorker(handler, opts = {}) {
@@ -54,8 +54,8 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
         async (jobs) => {
           // batchSize 1: a throw fails (and retries) exactly this one job.
           for (const job of jobs) {
-            const { topicId } = job.data as { topicId: string };
-            await handler({ topicId, isLastAttempt: job.retryCount >= job.retryLimit });
+            const { topicId, generation } = job.data as { topicId: string; generation: number };
+            await handler({ topicId, generation, isLastAttempt: job.retryCount >= job.retryLimit });
           }
         },
       );

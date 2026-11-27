@@ -158,7 +158,11 @@ describe('POST /api/courses/:id/messages', () => {
     const codes = [a.statusCode, b.statusCode].sort();
     expect(codes).toEqual([200, 409]);
     const conflict = a.statusCode === 409 ? a : b;
+    const winner = a.statusCode === 200 ? a : b;
     expect(conflict.json()).toEqual({ code: 'UPDATE_IN_PROGRESS' });
+    const saved = (await app.inject({ method: 'GET', url: `/api/courses/${id}`, cookies })).json();
+    expect(saved.title).toBe(winner.json().title);
+    expect(saved.updating).toBe(false);
   });
 
   it('is 409 NOT_A_DRAFT once the course is generating', async () => {

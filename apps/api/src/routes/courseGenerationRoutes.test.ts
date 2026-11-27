@@ -58,6 +58,7 @@ describe('POST /api/courses/:id/confirm', () => {
     expect(body.topics).toHaveLength(3);
     expect(body.topics.every((t: { status: string }) => t.status === 'pending')).toBe(true);
     expect(queue.enqueued).toEqual(body.topics.map((t: { id: string }) => t.id));
+    expect(queue.jobs.every((job) => job.generation === 0)).toBe(true);
   });
 
   it('is 409 UPDATE_IN_PROGRESS while a chat update runs', async () => {
@@ -67,6 +68,12 @@ describe('POST /api/courses/:id/confirm', () => {
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual({ code: 'UPDATE_IN_PROGRESS' });
     expect(queue.enqueued).toEqual([]);
+  });
+
+  it('confirms once a chat update has been stuck for more than 5 minutes', async () => {
+    const { post, deps, id } = await draftCourse();
+    await deps.courses.beginProposal(id, new Date(Date.now() - 6 * 60_000));
+    expect((await post('confirm')).statusCode).toBe(202);
   });
 
   it('is 409 INVALID_STATUS the second time and enqueues nothing more', async () => {
@@ -94,11 +101,13 @@ describe('POST /api/courses/:id/retry', () => {
     await deps.topics.markReady(topics[0]!.id, sections);
     await failGeneration(deps, id, [topics[1]!.id]);
     queue.enqueued.length = 0;
+    queue.jobs.length = 0;
 
     const res = await post('retry');
     expect(res.statusCode).toBe(202);
     expect(res.json()).toMatchObject({ status: 'generating', error: null, retriesLeft: 2 });
     expect(queue.enqueued.sort()).toEqual([topics[1]!.id, topics[2]!.id].sort());
+    expect(queue.jobs.map((job) => job.generation)).toEqual([1, 1]);
   });
 
   it('recovers a course whose confirm could not enqueue', async () => {

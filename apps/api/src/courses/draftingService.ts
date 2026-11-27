@@ -59,34 +59,40 @@ export function createDraftingService(deps: {
       if (course.status !== 'draft') throw new NotADraftError();
       requireAi();
 
-      if (!(await courses.beginProposal(courseId, now()))) {
+      const slot = await courses.beginProposal(courseId, now());
+      if (!slot) {
         const latest = await courses.findForCreator(courseId, creatorId);
         throw latest?.status === 'draft' ? new UpdateInProgressError() : new NotADraftError();
       }
+      // Build the prompt from the outline as of taking the slot, never from the earlier read.
+      const current = slot.course;
+      let written: boolean;
       try {
         await rateLimiter.consume(creatorId);
         const result = await llm.generateStructured(
           buildCourseRefinementPrompt({
-            idea: course.idea,
-            level: course.level,
-            category: course.category.name,
-            title: course.title ?? '',
-            topics: course.draftTopics,
+            idea: current.idea,
+            level: current.level,
+            category: current.category.name,
+            title: current.title ?? '',
+            topics: current.draftTopics,
             history: await courses.messages(courseId),
             message: content,
           }),
           courseRefinementSchema,
         );
-        await courses.finishProposal(courseId, {
+        written = await courses.finishProposal(courseId, slot.token, {
           userMessage: content,
           reply: result.reply,
           title: result.title,
           draftTopics: result.topics,
         });
       } catch (error) {
-        await courses.finishProposal(courseId, null);
+        await courses.finishProposal(courseId, slot.token, null);
         throw error;
       }
+      // A newer request took over after this one went stale: its result wins, ours is dropped.
+      if (!written) throw new UpdateInProgressError();
       return (await courses.findForCreator(courseId, creatorId))!;
     },
   };

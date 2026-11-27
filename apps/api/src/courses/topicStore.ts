@@ -5,7 +5,8 @@ import { withTransaction } from '../db/transaction';
 
 export interface TopicWithCourse {
   topic: TopicDto & { courseId: string };
-  course: { id: string; status: CourseStatus; title: string | null; level: Level; categoryName: string };
+  /** `generation` is the course's retry count: jobs from an earlier run carry an older number. */
+  course: { id: string; status: CourseStatus; generation: number; title: string | null; level: Level; categoryName: string };
   allTopicTitles: string[];
 }
 
@@ -38,6 +39,7 @@ export function createTopicStore(pool: Pool): TopicStore {
         TopicDto & {
           courseId: string;
           courseStatus: CourseStatus;
+          generation: number;
           courseTitle: string | null;
           level: Level;
           categoryName: string;
@@ -45,7 +47,7 @@ export function createTopicStore(pool: Pool): TopicStore {
         }
       >(
         `select ${topicColumns}, t.course_id as "courseId",
-                c.status as "courseStatus", c.title as "courseTitle", c.level, k.name as "categoryName",
+                c.status as "courseStatus", c.retry_count as "generation", c.title as "courseTitle", c.level, k.name as "categoryName",
                 (select array_agg(o.title order by o.position) from topics o where o.course_id = c.id)
                   as "allTopicTitles"
          from topics t
@@ -69,6 +71,7 @@ export function createTopicStore(pool: Pool): TopicStore {
         course: {
           id: row.courseId,
           status: row.courseStatus,
+          generation: row.generation,
           title: row.courseTitle,
           level: row.level,
           categoryName: row.categoryName,
@@ -79,7 +82,7 @@ export function createTopicStore(pool: Pool): TopicStore {
 
     async markReady(topicId, sections) {
       const { rowCount } = await pool.query(
-        `update topics set status = 'ready', sections = $2 where id = $1 and status = 'pending'`,
+        `update topics set status = 'ready', sections = $2, updated_at = clock_timestamp() where id = $1 and status = 'pending'`,
         [topicId, JSON.stringify(sections)],
       );
       return rowCount === 1;
@@ -87,7 +90,7 @@ export function createTopicStore(pool: Pool): TopicStore {
 
     async markFailed(topicId) {
       const { rowCount } = await pool.query(
-        `update topics set status = 'failed' where id = $1 and status = 'pending'`,
+        `update topics set status = 'failed', updated_at = clock_timestamp() where id = $1 and status = 'pending'`,
         [topicId],
       );
       return rowCount === 1;
@@ -95,7 +98,7 @@ export function createTopicStore(pool: Pool): TopicStore {
 
     resetForRetry(courseId) {
       return withTransaction(pool, async (client) => {
-        await client.query(`update topics set status = 'pending' where course_id = $1 and status = 'failed'`, [
+        await client.query(`update topics set status = 'pending', updated_at = clock_timestamp() where course_id = $1 and status = 'failed'`, [
           courseId,
         ]);
         const { rows } = await client.query<{ id: string }>(

@@ -86,8 +86,17 @@ describe('chat proposals', () => {
     const me = await creator();
     const id = await draftFor(me.id);
     const t0 = new Date();
-    expect(await courses.beginProposal(id, t0)).toBe(true);
-    expect(await courses.beginProposal(id, minutes(t0, 1))).toBe(false);
+    expect(await courses.beginProposal(id, t0)).not.toBeNull();
+    expect(await courses.beginProposal(id, minutes(t0, 1))).toBeNull();
+  });
+
+  it('returns the course as it is when the update slot is taken, with a token', async () => {
+    const me = await creator();
+    const id = await draftFor(me.id);
+    const t0 = new Date();
+    const slot = await courses.beginProposal(id, t0);
+    expect(slot?.token).toEqual(t0);
+    expect(slot?.course).toMatchObject({ id, title: 'Intro to UX', draftTopics: topics });
   });
 
   it('treats an update older than 5 minutes as stale', async () => {
@@ -95,27 +104,60 @@ describe('chat proposals', () => {
     const id = await draftFor(me.id);
     const t0 = new Date();
     await courses.beginProposal(id, t0);
-    expect(await courses.beginProposal(id, minutes(t0, 6))).toBe(true);
+    expect(await courses.beginProposal(id, minutes(t0, 6))).not.toBeNull();
   });
 
   it('refuses to start an update on a course that is not a draft', async () => {
     const me = await creator();
     const id = await draftFor(me.id);
     await courses.transition(id, ['draft'], 'generating');
-    expect(await courses.beginProposal(id, new Date())).toBe(false);
+    expect(await courses.beginProposal(id, new Date())).toBeNull();
+  });
+
+  it('ignores a late result from an update that was taken over', async () => {
+    const me = await creator();
+    const id = await draftFor(me.id);
+    const t0 = new Date();
+    const late = (await courses.beginProposal(id, t0))!;
+    const current = (await courses.beginProposal(id, minutes(t0, 6)))!;
+
+    const written = await courses.finishProposal(id, late.token, {
+      userMessage: 'old',
+      reply: 'old reply',
+      title: 'Stale outline',
+      draftTopics: topics,
+    });
+    expect(written).toBe(false);
+    expect(await courses.findForCreator(id, me.id)).toMatchObject({
+      title: 'Intro to UX',
+      proposingSince: current.token,
+    });
+    expect(await courses.messages(id)).toHaveLength(1);
+  });
+
+  it('does not unlock a newer update when a late one gives up', async () => {
+    const me = await creator();
+    const id = await draftFor(me.id);
+    const t0 = new Date();
+    const late = (await courses.beginProposal(id, t0))!;
+    const current = (await courses.beginProposal(id, minutes(t0, 6)))!;
+    await courses.finishProposal(id, late.token, null);
+    expect((await courses.findForCreator(id, me.id))?.proposingSince).toEqual(current.token);
   });
 
   it('stores the result, both messages in order, and clears the flag', async () => {
     const me = await creator();
     const id = await draftFor(me.id);
-    await courses.beginProposal(id, new Date());
+    const slot = (await courses.beginProposal(id, new Date()))!;
     const newTopics = [...topics, { title: 'Accessibility', summary: 'For everyone' }];
-    await courses.finishProposal(id, {
-      userMessage: 'Add accessibility',
-      reply: 'Added it.',
-      title: 'UX for Everyone',
-      draftTopics: newTopics,
-    });
+    expect(
+      await courses.finishProposal(id, slot.token, {
+        userMessage: 'Add accessibility',
+        reply: 'Added it.',
+        title: 'UX for Everyone',
+        draftTopics: newTopics,
+      }),
+    ).toBe(true);
     const row = await courses.findForCreator(id, me.id);
     expect(row).toMatchObject({ title: 'UX for Everyone', draftTopics: newTopics, proposingSince: null });
     const messages = await courses.messages(id);
@@ -129,8 +171,8 @@ describe('chat proposals', () => {
   it('only clears the flag when there is no result', async () => {
     const me = await creator();
     const id = await draftFor(me.id);
-    await courses.beginProposal(id, new Date());
-    await courses.finishProposal(id, null);
+    const slot = (await courses.beginProposal(id, new Date()))!;
+    await courses.finishProposal(id, slot.token, null);
     const row = await courses.findForCreator(id, me.id);
     expect(row).toMatchObject({ title: 'Intro to UX', draftTopics: topics, proposingSince: null });
     expect(await courses.messages(id)).toHaveLength(1);

@@ -51,7 +51,7 @@ describe('topic content job', () => {
     const { courseId, topicIds } = await generatingCourse();
     const { llm, handle } = handlerWith();
     llm.reply(content('Two'));
-    await handle({ topicId: topicIds[1]!, isLastAttempt: false });
+    await handle({ topicId: topicIds[1]!, generation: 0, isLastAttempt: false });
 
     const list = await topics.listForCourse(courseId);
     expect(list[1]).toMatchObject({ status: 'ready', sections: content('Two').sections });
@@ -65,10 +65,10 @@ describe('topic content job', () => {
     llm.reply(content('One'));
     llm.reply(content('Two'));
     llm.reply(content('Three'));
-    await handle({ topicId: topicIds[0]!, isLastAttempt: false });
-    await handle({ topicId: topicIds[1]!, isLastAttempt: false });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    await handle({ topicId: topicIds[1]!, generation: 0, isLastAttempt: false });
     expect(await status()).toBe('generating');
-    await handle({ topicId: topicIds[2]!, isLastAttempt: false });
+    await handle({ topicId: topicIds[2]!, generation: 0, isLastAttempt: false });
     expect(await status()).toBe('ready');
   });
 
@@ -76,8 +76,8 @@ describe('topic content job', () => {
     const { topicIds } = await generatingCourse();
     const { llm, handle } = handlerWith();
     llm.reply(content('One'));
-    await handle({ topicId: topicIds[0]!, isLastAttempt: false });
-    await handle({ topicId: topicIds[0]!, isLastAttempt: false });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
     expect(llm.prompts).toHaveLength(1);
   });
 
@@ -86,14 +86,29 @@ describe('topic content job', () => {
     await courses.transition(courseId, ['generating'], 'ready');
     await courses.transition(courseId, ['ready'], 'published', { publishedAt: new Date() });
     const { llm, handle } = handlerWith();
-    await handle({ topicId: topicIds[0]!, isLastAttempt: true });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: true });
     expect(llm.prompts).toHaveLength(0);
     expect(await status()).toBe('published');
   });
 
+  it('ignores a job from an earlier generation, even on its last attempt', async () => {
+    const { courseId, topicIds, status } = await generatingCourse();
+    // Simulate a retry: the course is on generation 1 now.
+    await courses.transition(courseId, ['generating'], 'failed');
+    await courses.transition(courseId, ['failed'], 'generating', { incrementRetry: true });
+    const { llm, handle } = handlerWith();
+    llm.fail(new AiGenerationError('old job'));
+
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: true });
+
+    expect(llm.prompts).toHaveLength(0);
+    expect((await topics.listForCourse(courseId))[0]?.status).toBe('pending');
+    expect(await status()).toBe('generating');
+  });
+
   it('does nothing for an unknown topic', async () => {
     const { llm, handle } = handlerWith();
-    await handle({ topicId: '00000000-0000-4000-8000-000000000000', isLastAttempt: true });
+    await handle({ topicId: '00000000-0000-4000-8000-000000000000', generation: 0, isLastAttempt: true });
     expect(llm.prompts).toHaveLength(0);
   });
 
@@ -101,7 +116,7 @@ describe('topic content job', () => {
     const { courseId, topicIds, status } = await generatingCourse();
     const { llm, handle } = handlerWith();
     llm.fail(new AiGenerationError('busy'));
-    await expect(handle({ topicId: topicIds[0]!, isLastAttempt: false })).rejects.toBeInstanceOf(AiGenerationError);
+    await expect(handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false })).rejects.toBeInstanceOf(AiGenerationError);
     expect((await topics.listForCourse(courseId))[0]?.status).toBe('pending');
     expect(await status()).toBe('generating');
   });
@@ -110,7 +125,7 @@ describe('topic content job', () => {
     const { courseId, topicIds, status } = await generatingCourse();
     const { llm, handle } = handlerWith();
     llm.fail(new AiGenerationError('broken'));
-    await expect(handle({ topicId: topicIds[0]!, isLastAttempt: true })).rejects.toBeInstanceOf(AiGenerationError);
+    await expect(handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: true })).rejects.toBeInstanceOf(AiGenerationError);
     expect((await topics.listForCourse(courseId)).map((t) => t.status)).toEqual(['failed', 'pending', 'pending']);
     expect(await status()).toBe('failed');
     const row = await db.pool.query('select error from courses where id = $1', [courseId]);
@@ -121,12 +136,12 @@ describe('topic content job', () => {
     const { topicIds, status } = await generatingCourse();
     const { llm, handle } = handlerWith();
     llm.reply(content('One'));
-    await handle({ topicId: topicIds[0]!, isLastAttempt: false });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
     llm.reply(content('Two'), 20);
     llm.reply(content('Three'), 20);
     await Promise.all([
-      handle({ topicId: topicIds[1]!, isLastAttempt: false }),
-      handle({ topicId: topicIds[2]!, isLastAttempt: false }),
+      handle({ topicId: topicIds[1]!, generation: 0, isLastAttempt: false }),
+      handle({ topicId: topicIds[2]!, generation: 0, isLastAttempt: false }),
     ]);
     expect(await status()).toBe('ready');
   });
