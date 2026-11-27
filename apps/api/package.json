@@ -16,6 +16,7 @@
     "node-pg-migrate": "latest",
     "openid-client": "latest",
     "pg": "latest",
+    "pg-boss": "^12.40.0",
     "zod": "latest"
   },
   "devDependencies": {
