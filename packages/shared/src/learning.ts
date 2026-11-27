@@ -2,9 +2,13 @@ import { z } from 'zod';
 import { categoryDtoSchema, levelSchema, sectionSchema } from './courses';
 import { badgeDtoSchema } from './rewards';
 
+/** An empty value (`?level=`, as an "All" select sends it) means "no filter". */
+const optionalFilter = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 export const catalogQuerySchema = z.object({
-  level: levelSchema.optional(),
-  categoryId: z.uuid().optional(),
+  level: optionalFilter(levelSchema),
+  categoryId: optionalFilter(z.uuid()),
 });
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 

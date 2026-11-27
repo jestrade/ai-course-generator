@@ -20,6 +20,10 @@ describe('catalogQuerySchema', () => {
     ).toBe(true);
   });
 
+  it('treats empty filter values as "all"', () => {
+    expect(catalogQuerySchema.parse({ level: '', categoryId: '' })).toEqual({});
+  });
+
   it('rejects an unknown level or a malformed category id', () => {
     expect(catalogQuerySchema.safeParse({ level: 'expert' }).success).toBe(false);
     expect(catalogQuerySchema.safeParse({ categoryId: 'design' }).success).toBe(false);

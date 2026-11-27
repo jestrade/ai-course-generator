@@ -55,6 +55,13 @@ describe('catalog', () => {
     expect((await get('/api/learn/courses', other.cookies)).statusCode).toBe(200);
   });
 
+  it('treats empty filters as "all", as sent by an "All levels" select', async () => {
+    const { get, fixture } = await setup();
+    const res = await get('/api/learn/courses?level=&categoryId=');
+    expect(res.statusCode).toBe(200);
+    expect(res.json().map((c: { id: string }) => c.id)).toEqual([fixture.courseId]);
+  });
+
   it('is 401 without a session and 400 for an unknown level', async () => {
     const { app, get } = await setup();
     expect((await app.inject({ method: 'GET', url: '/api/learn/courses' })).statusCode).toBe(401);
