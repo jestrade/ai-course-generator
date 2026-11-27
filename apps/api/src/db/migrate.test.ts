@@ -12,6 +12,13 @@ const insertUser = (sub: string, email: string, role = 'student') =>
     [sub, email, 'Test', role],
   );
 
+describe('withTestDb', () => {
+  it('lets several test databases migrate at the same time', async () => {
+    const others = await Promise.all([withTestDb(), withTestDb(), withTestDb()]);
+    await Promise.all(others.map((other) => other.close()));
+  });
+});
+
 describe('schema', () => {
   it('rejects a role outside student, creator, admin', async () => {
     await expect(insertUser('s1', 'a@x.com', 'owner')).rejects.toThrow();

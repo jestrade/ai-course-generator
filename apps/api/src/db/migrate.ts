@@ -12,7 +12,9 @@ export async function runMigrations(
     dir: migrationsDir,
     direction: 'up',
     migrationsTable: 'pgmigrations',
-    ...(options.schema ? { schema: options.schema, createSchema: true } : {}),
+    // A private schema cannot clash with other migrations, so it skips the
+    // database-wide advisory lock that would serialize parallel test files.
+    ...(options.schema ? { schema: options.schema, createSchema: true, noLock: true } : {}),
     log: () => {},
   });
 }
