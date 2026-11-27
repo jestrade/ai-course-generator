@@ -1,3 +1,4 @@
+import { createLlmProvider } from './ai/createLlmProvider';
 import { buildApp } from './app';
 import { createGoogleIdentity } from './auth/googleIdentity';
 import { runMigrations } from './db/migrate';
@@ -10,15 +11,18 @@ const env = loadEnv(process.env);
 await runMigrations(env.databaseUrl);
 
 const pool = createPool(env.databaseUrl);
+const llm = createLlmProvider(env.ai);
 const app = buildApp(
   {
     env,
     users: createUserStore(pool),
     sessions: createSessionService(pool),
     google: createGoogleIdentity(env),
+    llm,
   },
   { logger: true },
 );
+app.log.info(llm.available ? `AI provider: ${llm.name}` : 'AI disabled: no provider configured');
 app.addHook('onClose', async () => {
   await pool.end();
 });

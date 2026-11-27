@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createUnavailableProvider } from '../ai/unavailableProvider';
 import { buildApp } from '../app';
 import { createSessionService } from '../db/sessions';
 import { withTestDb } from '../db/testDb';
@@ -36,6 +37,7 @@ function makeApp(options: {
     users,
     sessions,
     google: options.google ?? createFakeGoogleIdentity({ ...baseProfile, ...options.profile }),
+    llm: createUnavailableProvider(),
   });
   openApps.push(app);
   return app;

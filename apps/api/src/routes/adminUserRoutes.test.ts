@@ -1,5 +1,6 @@
 import type { Role } from '@coursegen/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { createUnavailableProvider } from '../ai/unavailableProvider';
 import { buildApp } from '../app';
 import { createFakeGoogleIdentity } from '../auth/testing';
 import { createSessionService } from '../db/sessions';
@@ -15,6 +16,7 @@ const app = buildApp({
   users,
   sessions,
   google: createFakeGoogleIdentity({ sub: 'x', email: 'x@x.com', emailVerified: true, name: 'X' }),
+  llm: createUnavailableProvider(),
 });
 
 beforeEach(() => db.reset());

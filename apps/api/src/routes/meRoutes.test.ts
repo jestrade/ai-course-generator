@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../app';
+import { createUnavailableProvider } from '../ai/unavailableProvider';
 import { createFakeGoogleIdentity } from '../auth/testing';
 import { requireRole } from '../auth/requireRole';
 import { createSessionService } from '../db/sessions';
@@ -17,12 +18,21 @@ const app = buildApp({
   users,
   sessions,
   google: createFakeGoogleIdentity(profile),
+  llm: createUnavailableProvider(),
+});
+const appWithAi = buildApp({
+  env: createTestEnv(),
+  users,
+  sessions,
+  google: createFakeGoogleIdentity(profile),
+  llm: { name: 'ollama', available: true, generateStructured: async () => ({}) as never },
 });
 app.get('/test/admin-only', { preHandler: requireRole('admin') }, async () => ({ ok: true }));
 
 beforeEach(() => db.reset());
 afterAll(async () => {
   await app.close();
+  await appWithAi.close();
   await db.close();
 });
 
@@ -63,10 +73,16 @@ describe('GET /api/me', () => {
 });
 
 describe('GET /api/config', () => {
-  it('is public and reports AI as unavailable until the AI plan lands', async () => {
+  it('is public and reports AI as unavailable when no provider is configured', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/config' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ aiAvailable: false });
+  });
+
+  it('reports AI as available when a provider is configured', async () => {
+    const res = await appWithAi.inject({ method: 'GET', url: '/api/config' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ aiAvailable: true });
   });
 });
 

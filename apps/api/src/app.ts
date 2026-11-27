@@ -1,5 +1,6 @@
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { AiGenerationError, AiNotConfiguredError, type LlmProvider } from './ai/provider';
 import { registerAuthRoutes } from './auth/authRoutes';
 import type { GoogleIdentity } from './auth/googleIdentity';
 import { registerSessionHook } from './auth/sessionHook';
@@ -15,14 +16,25 @@ export interface AppDeps {
   users: UserStore;
   sessions: SessionService;
   google: GoogleIdentity;
+  llm: LlmProvider;
 }
 
 export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   app.register(cookie, { secret: deps.env.sessionSecret });
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AiNotConfiguredError) {
+      return reply.code(503).send({ code: 'AI_NOT_CONFIGURED' });
+    }
+    if (error instanceof AiGenerationError) {
+      request.log.warn({ err: error }, 'AI generation failed');
+      return reply.code(502).send({ code: 'AI_FAILED' });
+    }
+    return reply.send(error); // Fastify's default handling
+  });
   registerSessionHook(app, deps.sessions);
   registerAuthRoutes(app, deps);
-  registerMeRoutes(app);
+  registerMeRoutes(app, deps.llm);
   registerAdminUserRoutes(app, createUserAdminService(deps.users));
   return app;
 }
