@@ -1,0 +1,26 @@
+{
+  "name": "@coursegen/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "test:db": "tsx scripts/test-db.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@coursegen/shared": "*",
+    "@fastify/cookie": "latest",
+    "fastify": "latest",
+    "node-pg-migrate": "latest",
+    "openid-client": "latest",
+    "pg": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/pg": "latest",
+    "embedded-postgres": "latest",
+    "tsx": "latest"
+  }
+}
