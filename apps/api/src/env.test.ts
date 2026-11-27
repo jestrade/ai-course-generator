@@ -21,6 +21,15 @@ describe('loadEnv', () => {
     expect(env.port).toBe(3000);
   });
 
+  it('reports no AI provider when none is configured', () => {
+    expect(loadEnv(valid).ai).toEqual({ provider: 'none' });
+  });
+
+  it('includes the configured AI provider', () => {
+    const env = loadEnv({ ...valid, GEMINI_API_KEY: 'k', GEMINI_MODEL: 'm' });
+    expect(env.ai).toEqual({ provider: 'gemini', apiKey: 'k', model: 'm' });
+  });
+
   it('names the missing variable when DATABASE_URL is absent', () => {
     const { DATABASE_URL: _omitted, ...rest } = valid;
     expect(() => loadEnv(rest)).toThrow(/DATABASE_URL/);

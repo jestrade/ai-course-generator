@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadAiConfig, type AiConfig } from './ai/config';
 
 export interface Env {
   port: number;
@@ -9,6 +10,7 @@ export interface Env {
   appBaseUrl: string;
   adminEmails: ReadonlySet<string>;
   secureCookies: boolean;
+  ai: AiConfig;
 }
 
 const rawSchema = z.object({
@@ -43,5 +45,6 @@ export function loadEnv(raw: Record<string, string | undefined>): Env {
         .filter(Boolean),
     ),
     secureCookies: env.APP_BASE_URL.startsWith('https://'),
+    ai: loadAiConfig(raw),
   };
 }
