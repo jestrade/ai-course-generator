@@ -9,6 +9,11 @@ import { CourseError } from './courses/errors';
 import { createGenerationService } from './courses/generationService';
 import type { TopicStore } from './courses/topicStore';
 import type { JobQueue } from './jobs/jobQueue';
+import type { CatalogStore } from './learning/catalogStore';
+import { createLearningService } from './learning/learningService';
+import type { ProgressStore } from './learning/progressStore';
+import type { RewardStore } from './learning/rewardStore';
+import { registerLearnRoutes } from './routes/learnRoutes';
 import { AiRateLimitedError, type AiRateLimiter } from './rateLimit/aiRateLimiter';
 import { registerCourseRoutes } from './routes/courseRoutes';
 import type { GoogleIdentity } from './auth/googleIdentity';
@@ -31,6 +36,9 @@ export interface AppDeps {
   rateLimiter: AiRateLimiter;
   topics: TopicStore;
   queue: JobQueue;
+  catalog: CatalogStore;
+  progress: ProgressStore;
+  rewards: RewardStore;
 }
 
 export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): FastifyInstance {
@@ -62,6 +70,7 @@ export function buildApp(deps: AppDeps, options: { logger?: boolean } = {}): Fas
     drafting: createDraftingService(deps),
     generation: createGenerationService({ ...deps, log: app.log }),
   });
+  registerLearnRoutes(app, createLearningService(deps));
   registerAdminUserRoutes(app, createUserAdminService(deps.users));
   return app;
 }

@@ -11,6 +11,9 @@ import { createUserStore } from './db/users';
 import { loadEnv } from './env';
 import { createPgBossQueue } from './jobs/pgBossQueue';
 import { createTopicContentHandler } from './jobs/topicContentJob';
+import { createCatalogStore } from './learning/catalogStore';
+import { createProgressStore } from './learning/progressStore';
+import { createRewardStore } from './learning/rewardStore';
 import { createAiRateLimiter } from './rateLimit/aiRateLimiter';
 
 const env = loadEnv(process.env);
@@ -37,6 +40,9 @@ const app = buildApp(
     rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
     topics,
     queue,
+    catalog: createCatalogStore(pool),
+    progress: createProgressStore(pool),
+    rewards: createRewardStore(pool),
   },
   { logger: true },
 );
