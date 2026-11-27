@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { loadAiConfig } from '../src/ai/config';
 import { createLlmProvider } from '../src/ai/createLlmProvider';
+import { AiGenerationError } from '../src/ai/provider';
 
 try {
   const provider = createLlmProvider(loadAiConfig(process.env));
@@ -28,5 +29,8 @@ try {
   console.log('result:', result);
 } catch (error) {
   console.error(`AI smoke test failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+  if (error instanceof AiGenerationError && error.detail) {
+    console.error(`provider said: ${error.detail}`);
+  }
   process.exit(1);
 }

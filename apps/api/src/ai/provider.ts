@@ -18,8 +18,12 @@ export class AiNotConfiguredError extends Error {
 
 /** The provider failed or kept returning output that does not match the schema. */
 export class AiGenerationError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  /** Capped text from the provider's error body. For logs and `ai:smoke` only: never sent to clients. */
+  readonly detail?: string;
+
+  constructor(message: string, options?: { cause?: unknown; detail?: string }) {
+    super(message, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'AiGenerationError';
+    if (options?.detail) this.detail = options.detail;
   }
 }

@@ -74,6 +74,33 @@ describe('createOllamaProvider', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the provider error text as detail, out of the message', async () => {
+    const fetchMock = makeFetch(
+      new Response(JSON.stringify({ error: "model 'x' not found" }), { status: 404 }),
+    );
+    const error = (await provider(fetchMock)
+      .generateStructured('p', schema)
+      .catch((e: unknown) => e)) as AiGenerationError;
+    expect(error.detail).toBe("model 'x' not found");
+    expect(error.message).not.toContain('not found');
+  });
+
+  it('caps the detail at 300 characters', async () => {
+    const fetchMock = makeFetch(new Response('x'.repeat(5000), { status: 500 }));
+    const error = (await provider(fetchMock)
+      .generateStructured('p', schema)
+      .catch((e: unknown) => e)) as AiGenerationError;
+    expect(error.detail?.length).toBe(300);
+  });
+
+  it('has no detail when the error body is empty', async () => {
+    const fetchMock = makeFetch(new Response(null, { status: 502 }));
+    const error = (await provider(fetchMock)
+      .generateStructured('p', schema)
+      .catch((e: unknown) => e)) as AiGenerationError;
+    expect(error.detail).toBeUndefined();
+  });
+
   it('wraps a network failure in AiGenerationError with the cause attached', async () => {
     const cause = new TypeError('fetch failed');
     const error = await provider(makeFetch(cause))

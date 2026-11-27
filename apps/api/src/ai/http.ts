@@ -6,6 +6,33 @@ export interface PostJsonOptions {
   body: unknown;
   timeoutMs: number;
   fetch: typeof fetch;
+  /** Strings (API keys) to blank out of any error text taken from the provider. */
+  secrets?: string[];
+}
+
+const MAX_DETAIL_CHARS = 300;
+
+/** The provider's own error text (capped, secrets redacted), so a failure can be diagnosed. */
+async function readErrorDetail(response: Response, secrets: string[]): Promise<string | undefined> {
+  let text = (await response.text().catch(() => '')).slice(0, 4000);
+  try {
+    const body = JSON.parse(text) as { error?: unknown; message?: unknown };
+    const error = body.error;
+    const picked =
+      typeof error === 'string'
+        ? error
+        : typeof (error as { message?: unknown } | undefined)?.message === 'string'
+          ? (error as { message: string }).message
+          : typeof body.message === 'string'
+            ? body.message
+            : undefined;
+    if (picked !== undefined) text = picked;
+  } catch {
+    // not JSON: keep the raw text
+  }
+  for (const secret of secrets) if (secret) text = text.split(secret).join('***');
+  text = text.trim().slice(0, MAX_DETAIL_CHARS);
+  return text || undefined;
 }
 
 /**
@@ -29,7 +56,9 @@ export async function postJson(label: string, options: PostJsonOptions): Promise
   }
 
   if (!response.ok) {
-    throw new AiGenerationError(`${label} request failed with HTTP ${response.status}`);
+    throw new AiGenerationError(`${label} request failed with HTTP ${response.status}`, {
+      detail: await readErrorDetail(response, options.secrets ?? []),
+    });
   }
   try {
     return await response.json();

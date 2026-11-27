@@ -48,6 +48,7 @@ export function createGeminiProvider(options: GeminiOptions): LlmProvider {
           },
           timeoutMs,
           fetch: fetchImpl,
+          secrets: [options.apiKey],
         })) as GeminiReply | null;
         return textOf(reply);
       };

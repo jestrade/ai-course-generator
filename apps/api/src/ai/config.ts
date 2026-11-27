@@ -30,7 +30,9 @@ export function loadAiConfig(raw: Raw): AiConfig {
   }
   if (geminiOn && !geminiModel) problems.push('GEMINI_MODEL: required when GEMINI_API_KEY is set');
   if (ollamaOn && !ollamaModel) problems.push('OLLAMA_MODEL: required when OLLAMA_BASE_URL is set');
-  if (ollamaOn && !isHttpUrl(ollamaUrl)) problems.push('OLLAMA_BASE_URL: must be a valid http(s) URL');
+  if (ollamaOn && !isPlainHttpUrl(ollamaUrl)) {
+    problems.push('OLLAMA_BASE_URL: must be a valid http(s) URL without credentials');
+  }
   if (explicit === 'gemini' && !geminiOn) {
     problems.push('GEMINI_API_KEY: required when AI_PROVIDER=gemini');
   }
@@ -50,8 +52,9 @@ export function loadAiConfig(raw: Raw): AiConfig {
   return { provider: 'none' };
 }
 
-function isHttpUrl(value: string | undefined): boolean {
+/** http(s) only, and no user:password@ (fetch rejects it and the error text would carry the password). */
+function isPlainHttpUrl(value: string | undefined): boolean {
   if (!value || !URL.canParse(value)) return false;
-  const { protocol } = new URL(value);
-  return protocol === 'http:' || protocol === 'https:';
+  const { protocol, username, password } = new URL(value);
+  return (protocol === 'http:' || protocol === 'https:') && !username && !password;
 }

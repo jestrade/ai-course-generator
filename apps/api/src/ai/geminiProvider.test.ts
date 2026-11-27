@@ -98,6 +98,23 @@ describe('createGeminiProvider', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps Gemini's error message as detail so a bad request can be diagnosed", async () => {
+    const body = JSON.stringify({ error: { code: 400, message: 'API key not valid. Please pass a valid API key.' } });
+    const error = (await provider(makeFetch(new Response(body, { status: 400 })))
+      .generateStructured('p', schema)
+      .catch((e: unknown) => e)) as AiGenerationError;
+    expect(error.detail).toBe('API key not valid. Please pass a valid API key.');
+  });
+
+  it('redacts the API key if the provider echoes it back in the error body', async () => {
+    const body = JSON.stringify({ error: { message: `bad request for key ${API_KEY} today` } });
+    const error = (await provider(makeFetch(new Response(body, { status: 400 })))
+      .generateStructured('p', schema)
+      .catch((e: unknown) => e)) as AiGenerationError;
+    expect(error.detail).toContain('bad request for key');
+    expect(error.detail).not.toContain(API_KEY);
+  });
+
   it('wraps a network failure in AiGenerationError without the key', async () => {
     const error = await provider(makeFetch(new TypeError(`fetch failed for ${API_KEY}`)))
       .generateStructured('p', schema)

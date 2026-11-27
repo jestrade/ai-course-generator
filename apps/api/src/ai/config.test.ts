@@ -61,6 +61,17 @@ describe('loadAiConfig', () => {
     expect(() => loadAiConfig({ ...ollama, OLLAMA_BASE_URL: 'not a url' })).toThrow(/OLLAMA_BASE_URL/);
   });
 
+  it('rejects an OLLAMA_BASE_URL that carries credentials, without echoing them', () => {
+    const run = () => loadAiConfig({ ...ollama, OLLAMA_BASE_URL: 'http://user:s3cretpw@host:11434' });
+    expect(run).toThrow(/OLLAMA_BASE_URL/);
+    expect(run).toThrow(/credentials/);
+    try {
+      run();
+    } catch (error) {
+      expect(String(error)).not.toContain('s3cretpw');
+    }
+  });
+
   it('lists every problem in one error', () => {
     expect(() => loadAiConfig({ GEMINI_API_KEY: 'k', OLLAMA_BASE_URL: 'http://x' })).toThrow(
       /GEMINI_MODEL[\s\S]*OLLAMA_MODEL/,
