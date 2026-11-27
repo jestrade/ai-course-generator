@@ -7,11 +7,15 @@ import type { CourseStore } from '../courses/courseStore';
 import type { DraftingService } from '../courses/draftingService';
 import { toCourseDetailDto, toCourseSummaryDto } from '../courses/dto';
 import { CourseNotFoundError } from '../courses/errors';
+import type { GenerationService } from '../courses/generationService';
+import type { TopicStore } from '../courses/topicStore';
 
 export interface CourseRouteDeps {
   courses: CourseStore;
   categories: CategoryStore;
+  topics: TopicStore;
   drafting: DraftingService;
+  generation: GenerationService;
 }
 
 type Params = { id: string };
@@ -26,14 +30,14 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown, reply: FastifyReply):
 }
 
 export function registerCourseRoutes(app: FastifyInstance, deps: CourseRouteDeps): void {
-  const { courses, categories, drafting } = deps;
+  const { courses, categories, topics, drafting, generation } = deps;
   const signedIn = { preHandler: requireRole(...roleSchema.options) };
   const creatorOnly = { preHandler: requireRole('creator') };
 
   const detail = async (courseId: string, creatorId: string) => {
     const row = await courses.findForCreator(courseId, creatorId);
     if (!row) throw new CourseNotFoundError();
-    return toCourseDetailDto(row, await courses.messages(row.id), []);
+    return toCourseDetailDto(row, await courses.messages(row.id), await topics.listForCourse(row.id));
   };
 
   app.get('/api/categories', signedIn, async () => categories.list());
@@ -59,4 +63,18 @@ export function registerCourseRoutes(app: FastifyInstance, deps: CourseRouteDeps
     await drafting.sendMessage(request.user!.id, request.params.id, input.content);
     return detail(request.params.id, request.user!.id);
   });
+
+  // Confirm and retry only start background work, hence 202.
+  const actions = [
+    ['confirm', generation.confirm, 202],
+    ['retry', generation.retry, 202],
+    ['publish', generation.publish, 200],
+    ['unpublish', generation.unpublish, 200],
+  ] as const;
+  for (const [action, run, status] of actions) {
+    app.post<{ Params: Params }>(`/api/courses/:id/${action}`, creatorOnly, async (request, reply) => {
+      await run(request.user!.id, request.params.id);
+      return reply.code(status).send(await detail(request.params.id, request.user!.id));
+    });
+  }
 }

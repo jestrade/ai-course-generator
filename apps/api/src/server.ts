@@ -3,6 +3,7 @@ import { buildApp } from './app';
 import { createGoogleIdentity } from './auth/googleIdentity';
 import { createCategoryStore } from './courses/categoryStore';
 import { createCourseStore } from './courses/courseStore';
+import { createTopicStore } from './courses/topicStore';
 import { createAiRateLimiter } from './rateLimit/aiRateLimiter';
 import { runMigrations } from './db/migrate';
 import { createPool } from './db/pool';
@@ -25,6 +26,13 @@ const app = buildApp(
     courses: createCourseStore(pool),
     categories: createCategoryStore(pool),
     rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
+    topics: createTopicStore(pool),
+    // Replaced by the pg-boss queue in the next task; until then confirm marks the course failed.
+    queue: {
+      enqueueTopicContent: async () => {
+        throw new Error('Background jobs are not configured');
+      },
+    },
   },
   { logger: true },
 );

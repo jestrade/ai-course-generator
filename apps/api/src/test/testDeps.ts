@@ -4,6 +4,8 @@ import type { AppDeps } from '../app';
 import { createFakeGoogleIdentity } from '../auth/testing';
 import { createCategoryStore } from '../courses/categoryStore';
 import { createCourseStore } from '../courses/courseStore';
+import { createTopicStore } from '../courses/topicStore';
+import { createFakeQueue } from '../jobs/fakeQueue';
 import type { Pool } from '../db/pool';
 import { createSessionService } from '../db/sessions';
 import { createUserStore } from '../db/users';
@@ -22,6 +24,8 @@ export function createTestDeps(pool: Pool, overrides: Partial<AppDeps> = {}): Ap
     courses: createCourseStore(pool),
     categories: createCategoryStore(pool),
     rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
+    topics: createTopicStore(pool),
+    queue: createFakeQueue(),
     ...overrides,
   };
 }

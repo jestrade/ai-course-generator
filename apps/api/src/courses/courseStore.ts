@@ -59,7 +59,15 @@ export interface CourseStore {
   beginProposal(courseId: string, now: Date): Promise<boolean>;
   finishProposal(courseId: string, result: ProposalResult | null): Promise<void>;
   transition(courseId: string, from: CourseStatus[], to: CourseStatus, patch?: TransitionPatch): Promise<boolean>;
+  /**
+   * Confirm: draft -> generating and one pending topic per draft topic, in one transaction.
+   * Returns the topic ids in order, or null when the course is not a draft, a chat update
+   * is in flight, or it has fewer than 3 draft topics.
+   */
+  startGeneration(courseId: string, now: Date): Promise<string[] | null>;
 }
+
+export const MIN_TOPICS_TO_CONFIRM = 3;
 
 const selectCourse = `
   select c.id, c.creator_id as "creatorId", c.idea, c.title, c.level, c.status,
@@ -169,6 +177,30 @@ export function createCourseStore(pool: Pool): CourseStore {
         ],
       );
       return rowCount === 1;
+    },
+
+    startGeneration(courseId, now) {
+      return withTransaction(pool, async (client) => {
+        const { rows } = await client.query<{ draftTopics: TopicProposal[] }>(
+          `update courses set status = 'generating', proposing_since = null
+           where id = $1 and status = 'draft'
+             and (proposing_since is null or proposing_since < $2)
+             and jsonb_array_length(draft_topics) >= $3
+           returning draft_topics as "draftTopics"`,
+          [courseId, new Date(now.getTime() - PROPOSAL_STALE_MS), MIN_TOPICS_TO_CONFIRM],
+        );
+        const draft = rows[0];
+        if (!draft) return null;
+        const ids: string[] = [];
+        for (const [index, topic] of draft.draftTopics.entries()) {
+          const inserted = await client.query<{ id: string }>(
+            'insert into topics (course_id, position, title, summary) values ($1, $2, $3, $4) returning id',
+            [courseId, index + 1, topic.title, topic.summary],
+          );
+          ids.push(inserted.rows[0]!.id);
+        }
+        return ids;
+      });
     },
   };
 }

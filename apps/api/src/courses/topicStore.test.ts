@@ -1,0 +1,120 @@
+import type { TopicProposal } from '@coursegen/shared';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { withTestDb } from '../db/testDb';
+import { createUserStore } from '../db/users';
+import { createCategoryStore } from './categoryStore';
+import { createCourseStore } from './courseStore';
+import { createTopicStore } from './topicStore';
+
+const db = await withTestDb();
+const users = createUserStore(db.pool);
+const categories = createCategoryStore(db.pool);
+const courses = createCourseStore(db.pool);
+const topics = createTopicStore(db.pool);
+
+beforeEach(() => db.reset());
+afterAll(() => db.close());
+
+const proposals: TopicProposal[] = [
+  { title: 'One', summary: 'first' },
+  { title: 'Two', summary: 'second' },
+  { title: 'Three', summary: 'third' },
+];
+const sections = [
+  { type: 'text' as const, text: 'Paragraph' },
+  { type: 'key_idea' as const, text: 'Remember' },
+  { type: 'text' as const, text: 'More' },
+];
+
+async function generatingCourse() {
+  const me = await users.upsertFromGoogle({ sub: 'c', email: 'c@x.com', emailVerified: true, name: 'C' }, new Set());
+  const [category] = await categories.list();
+  const id = await courses.createDraft({
+    creatorId: me.id,
+    idea: 'Idea',
+    level: 'beginner',
+    categoryId: category!.id,
+    title: 'Course',
+    draftTopics: proposals,
+    assistantReply: 'Hi',
+  });
+  const topicIds = (await courses.startGeneration(id, new Date()))!;
+  return { courseId: id, topicIds, creatorId: me.id };
+}
+
+describe('courses.startGeneration', () => {
+  it('moves the draft to generating and creates pending topics numbered 1..n', async () => {
+    const { courseId, topicIds, creatorId } = await generatingCourse();
+    expect(topicIds).toHaveLength(3);
+    const list = await topics.listForCourse(courseId);
+    expect(list.map((t) => [t.position, t.title, t.status])).toEqual([
+      [1, 'One', 'pending'],
+      [2, 'Two', 'pending'],
+      [3, 'Three', 'pending'],
+    ]);
+    expect(list.map((t) => t.id)).toEqual(topicIds);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('generating');
+  });
+
+  it('returns null and creates nothing the second time', async () => {
+    const { courseId } = await generatingCourse();
+    expect(await courses.startGeneration(courseId, new Date())).toBeNull();
+    expect(await topics.listForCourse(courseId)).toHaveLength(3);
+  });
+
+  it('returns null while a chat update is in flight', async () => {
+    const me = await users.upsertFromGoogle({ sub: 'd', email: 'd@x.com', emailVerified: true, name: 'D' }, new Set());
+    const [category] = await categories.list();
+    const id = await courses.createDraft({
+      creatorId: me.id,
+      idea: 'Idea',
+      level: 'beginner',
+      categoryId: category!.id,
+      title: 'Course',
+      draftTopics: proposals,
+      assistantReply: 'Hi',
+    });
+    const now = new Date();
+    await courses.beginProposal(id, now);
+    expect(await courses.startGeneration(id, now)).toBeNull();
+    expect(await topics.listForCourse(id)).toHaveLength(0);
+  });
+});
+
+describe('topic store', () => {
+  it('marks a pending topic ready once, with its sections', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    expect(await topics.markReady(topicIds[0]!, sections)).toBe(true);
+    expect(await topics.markReady(topicIds[0]!, sections)).toBe(false);
+    const [first] = await topics.listForCourse(courseId);
+    expect(first).toMatchObject({ status: 'ready', sections });
+  });
+
+  it('marks only pending topics failed', async () => {
+    const { topicIds } = await generatingCourse();
+    await topics.markReady(topicIds[0]!, sections);
+    expect(await topics.markFailed(topicIds[0]!)).toBe(false);
+    expect(await topics.markFailed(topicIds[1]!)).toBe(true);
+  });
+
+  it('resets failed topics for a retry and returns every topic still to generate', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    await topics.markReady(topicIds[0]!, sections);
+    await topics.markFailed(topicIds[1]!);
+    const again = await topics.resetForRetry(courseId);
+    expect(again.sort()).toEqual([topicIds[1]!, topicIds[2]!].sort());
+    const list = await topics.listForCourse(courseId);
+    expect(list.map((t) => t.status)).toEqual(['ready', 'pending', 'pending']);
+  });
+
+  it('finds a topic with what its prompt needs', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    const found = await topics.findWithCourse(topicIds[1]!);
+    expect(found).toMatchObject({
+      topic: { id: topicIds[1], courseId, position: 2, title: 'Two', status: 'pending' },
+      course: { id: courseId, status: 'generating', title: 'Course', level: 'beginner', categoryName: 'Business' },
+      allTopicTitles: ['One', 'Two', 'Three'],
+    });
+    expect(await topics.findWithCourse('00000000-0000-4000-8000-000000000000')).toBeNull();
+  });
+});
