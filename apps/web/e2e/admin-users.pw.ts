@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { rewards } from './fixtures';
 
 const admin = {
   id: '00000000-0000-4000-8000-0000000000aa',
@@ -16,6 +17,7 @@ const users = [
 
 async function mockApi(page: Page) {
   await page.route('**/api/me', (route) => route.fulfill({ json: admin }));
+  await page.route('**/api/me/rewards', (route) => route.fulfill({ json: rewards }));
   await page.route('**/api/admin/users**', (route) => route.fulfill({ json: users }));
 }
 
