@@ -6,7 +6,9 @@ import { AppShell } from './components/AppShell';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
 import { CatalogPage } from './pages/learn/CatalogPage';
+import { CelebrationPage } from './pages/learn/CelebrationPage';
 import { CoursePage } from './pages/learn/CoursePage';
+import { TopicReaderPage } from './pages/learn/TopicReaderPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 const HOME: Record<Role, string> = {
@@ -54,8 +56,8 @@ export function App() {
         <Route path="/" element={<RoleHome />} />
         <Route path="/learn" element={<CatalogPage />} />
         <Route path="/learn/courses/:id" element={<CoursePage />} />
-        <Route path="/learn/courses/:id/celebrate" element={<Placeholder title="Course completed" />} />
-        <Route path="/learn/topics/:id" element={<Placeholder title="Topic" />} />
+        <Route path="/learn/courses/:id/celebrate" element={<CelebrationPage />} />
+        <Route path="/learn/topics/:id" element={<TopicReaderPage />} />
         <Route path="/learn/achievements" element={<Placeholder title="Achievements" />} />
         <Route element={<RequireAuth roles={['creator']}><Outlet /></RequireAuth>}>
           <Route path="/create" element={<Placeholder title="My workspace" />} />

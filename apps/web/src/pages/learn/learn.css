@@ -192,3 +192,149 @@
     margin-left: 40px;
   }
 }
+
+.reader__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.reader__top .course__back {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reader__stars {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--star);
+  font-weight: 700;
+}
+
+.reader__position {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.reader__title {
+  overflow-wrap: anywhere;
+}
+
+.reader__sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.reader__text,
+.reader__idea p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.reader__idea {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--star);
+  border: 2px solid var(--border);
+}
+
+.reader__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.reader__actions .btn:last-child {
+  margin-left: auto;
+}
+
+.btn--confirm {
+  background: var(--confirm);
+  box-shadow: 0 3px 0 var(--confirm-dark);
+}
+
+.celebrate {
+  text-align: center;
+}
+
+.celebrate h1,
+.celebrate__course {
+  overflow-wrap: anywhere;
+}
+
+.celebrate__stars {
+  margin: 0;
+  font-size: 56px;
+  animation: celebrate-pop 0.8s ease-out both;
+}
+
+.celebrate__course {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.celebrate__earned {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 8px 0;
+}
+
+.celebrate__total {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.celebrate__badges {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.celebrate__badge {
+  padding: 10px 16px;
+  font-weight: 700;
+}
+
+.celebrate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+@keyframes celebrate-pop {
+  0% {
+    transform: scale(0.2) rotate(-12deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.2) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebrate__stars {
+    animation: none;
+  }
+}

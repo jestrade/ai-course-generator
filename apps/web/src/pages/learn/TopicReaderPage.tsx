@@ -1,0 +1,173 @@
+import type { LearnerTopicDto } from '@coursegen/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { completeTopic, getLearnerCourse, getLearnerTopic, getRewards, saveProgress } from '../../api/endpoints';
+import { messageFor } from '../../api/errors';
+import { invalidateLearning, qk } from '../../api/queryKeys';
+import { ProgressBar } from '../../components/ProgressBar';
+import { useToast } from '../../components/Toast';
+import './learn.css';
+
+function Section({ section }: { section: LearnerTopicDto['sections'][number] }) {
+  if (section.type === 'key_idea') {
+    return (
+      <div className="reader__idea">
+        <span aria-hidden="true">💡</span>
+        <p>{section.text}</p>
+      </div>
+    );
+  }
+  return <p className="reader__text">{section.text}</p>;
+}
+
+function TopicReader({ topic }: { topic: LearnerTopicDto }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const total = topic.sections.length;
+  const [visible, setVisible] = useState(() =>
+    topic.completed ? total : Math.min(total, (topic.lastSectionIndex ?? 0) + 1),
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  const courseQuery = useQuery({
+    queryKey: qk.learnerCourse(topic.courseId),
+    queryFn: () => getLearnerCourse(topic.courseId),
+  });
+  const rewardsQuery = useQuery({ queryKey: qk.rewards, queryFn: getRewards });
+
+  const progress = useMutation({
+    mutationFn: (index: number) => saveProgress(topic.id, index),
+    onError: (err) => setError(messageFor(err)),
+  });
+  // A ref, not isPending: it stays locked after success (the page navigates away) and
+  // closes the gap before React re-renders the disabled button.
+  const completing = useRef(false);
+  const complete = useMutation({
+    mutationFn: () => completeTopic(topic.id),
+    onSuccess: (result) => {
+      void invalidateLearning(queryClient);
+      if (result.courseCompleted) {
+        navigate(`/learn/courses/${topic.courseId}/celebrate`, {
+          state: { result, courseTitle: topic.courseTitle },
+        });
+        return;
+      }
+      toast.show(result.starsEarned > 0 ? `+${result.starsEarned} ⭐ Topic done!` : 'Topic already completed');
+      navigate(topic.nextTopicId ? `/learn/topics/${topic.nextTopicId}` : `/learn/courses/${topic.courseId}`);
+    },
+    onError: (err) => {
+      completing.current = false;
+      setError(messageFor(err));
+    },
+  });
+
+  // A topic opened for the first time counts as started on the course page.
+  const markedStarted = useRef(false);
+  useEffect(() => {
+    if (markedStarted.current || topic.completed || topic.lastSectionIndex !== null) return;
+    markedStarted.current = true;
+    progress.mutate(0);
+  }, [topic.completed, topic.lastSectionIndex, progress]);
+
+  const course = courseQuery.data;
+  const previous = course?.topics.find((other) => other.position === topic.position - 1);
+  const courseLink = `/learn/courses/${topic.courseId}`;
+  const atEnd = visible >= total;
+
+  function finish() {
+    if (completing.current) return;
+    completing.current = true;
+    complete.mutate();
+  }
+
+  function showNext() {
+    setError(null);
+    progress.mutate(visible);
+    setVisible(visible + 1);
+  }
+
+  return (
+    <div className="page reader">
+      <div className="reader__top">
+        <Link to={courseLink} className="course__back">
+          ← {topic.courseTitle}
+        </Link>
+        {rewardsQuery.data && (
+          <span className="reader__stars" aria-label={`${rewardsQuery.data.stars} stars`}>
+            ⭐ {rewardsQuery.data.stars}
+          </span>
+        )}
+      </div>
+
+      {course && (
+        <div className="reader__position">
+          <span>
+            Topic {topic.position} of {course.topicCount}
+          </span>
+          <ProgressBar percent={(topic.position / course.topicCount) * 100} label="Position in the course" />
+        </div>
+      )}
+
+      <h1 className="reader__title">{topic.title}</h1>
+
+      <div className="reader__sections">
+        {topic.sections.slice(0, visible).map((section, index) => (
+          <Section key={index} section={section} />
+        ))}
+      </div>
+
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="reader__actions">
+        {previous && (
+          <Link to={`/learn/topics/${previous.id}`} className="btn btn-secondary">
+            ← Previous topic
+          </Link>
+        )}
+        {topic.completed ? (
+          <Link to={topic.nextTopicId ? `/learn/topics/${topic.nextTopicId}` : courseLink} className="btn">
+            {topic.nextTopicId ? 'Next topic →' : 'Back to course'}
+          </Link>
+        ) : atEnd ? (
+          <button type="button" className="btn btn--confirm" disabled={complete.isPending} onClick={finish}>
+            Mark as complete ✓
+          </button>
+        ) : (
+          <button type="button" className="btn" onClick={showNext}>
+            Continue
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function TopicReaderPage() {
+  const { id = '' } = useParams();
+  const query = useQuery({ queryKey: qk.learnerTopic(id), queryFn: () => getLearnerTopic(id) });
+
+  if (query.isError) {
+    return (
+      <div className="page reader">
+        <p className="alert" role="alert">
+          {messageFor(query.error)}
+        </p>
+        <Link to="/learn">Back to the catalog</Link>
+      </div>
+    );
+  }
+  if (!query.data) {
+    return (
+      <div className="page reader">
+        <p>Loading…</p>
+      </div>
+    );
+  }
+  return <TopicReader key={query.data.id} topic={query.data} />;
+}

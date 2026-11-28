@@ -1,0 +1,248 @@
+import type { LearnerCourseDto, LearnerTopicDto, RewardsDto } from '@coursegen/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { AuthProvider } from '../../auth/AuthProvider';
+import { ToastProvider } from '../../components/Toast';
+import { makeUser, stubApi, type FakeRoutes } from '../../test/fakeApi';
+import { TopicReaderPage } from './TopicReaderPage';
+
+const COURSE_ID = '00000000-0000-4000-8000-000000000001';
+const T1 = '00000000-0000-4000-8000-0000000000a1';
+const T2 = '00000000-0000-4000-8000-0000000000a2';
+const T3 = '00000000-0000-4000-8000-0000000000a3';
+
+const SECTIONS: LearnerTopicDto['sections'] = [
+  { type: 'text', text: 'First paragraph' },
+  { type: 'key_idea', text: 'Salt the water' },
+  { type: 'text', text: 'Last paragraph' },
+];
+
+function topic(overrides: Partial<LearnerTopicDto> = {}): LearnerTopicDto {
+  return {
+    id: T2,
+    position: 2,
+    title: 'Making sauce',
+    summary: 'Sauce summary',
+    sectionCount: 3,
+    lastSectionIndex: 1,
+    percent: 66,
+    completed: false,
+    locked: false,
+    courseId: COURSE_ID,
+    courseTitle: 'Pasta basics',
+    sections: SECTIONS,
+    nextTopicId: T3,
+    ...overrides,
+  };
+}
+
+function summary(id: string, position: number, title: string) {
+  return {
+    id,
+    position,
+    title,
+    summary: 's',
+    sectionCount: 3,
+    lastSectionIndex: null,
+    percent: 0,
+    completed: false,
+    locked: false,
+  };
+}
+
+const COURSE: LearnerCourseDto = {
+  id: COURSE_ID,
+  title: 'Pasta basics',
+  level: 'beginner',
+  category: { id: '00000000-0000-4000-8000-0000000000c1', name: 'Cooking', icon: '🍳' },
+  topicCount: 3,
+  publishedAt: '2026-11-01T10:00:00.000Z',
+  progress: { completedTopics: 1, topicCount: 3, percent: 33, state: 'in_progress' },
+  topics: [summary(T1, 1, 'Boiling water'), summary(T2, 2, 'Making sauce'), summary(T3, 3, 'Plating')],
+};
+
+const REWARDS: RewardsDto = { stars: 4, completedCourses: 0, badges: [], nextBadge: null };
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{location.pathname}</p>;
+}
+
+function renderPage(routes: FakeRoutes, topicId = T2) {
+  const api = stubApi({
+    'GET /api/me': { status: 200, body: makeUser({ role: 'student' }) },
+    [`GET /api/learn/courses/${COURSE_ID}`]: { status: 200, body: COURSE },
+    'GET /api/me/rewards': { status: 200, body: REWARDS },
+    ...routes,
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[`/learn/topics/${topicId}`]}>
+          <AuthProvider>
+            <Routes>
+              <Route path="/learn/topics/:id" element={<TopicReaderPage />} />
+              <Route path="*" element={<LocationProbe />} />
+            </Routes>
+          </AuthProvider>
+        </MemoryRouter>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+  return api;
+}
+
+const topicRoute = (body: LearnerTopicDto, id = T2): FakeRoutes => ({
+  [`GET /api/learn/topics/${id}`]: { status: 200, body },
+});
+const completeRoute = (response: { status: number; body: unknown }): FakeRoutes => ({
+  [`POST /api/learn/topics/${T2}/complete`]: response,
+});
+
+const result = (overrides = {}) => ({
+  topicId: T2,
+  starsEarned: 1,
+  courseCompleted: false,
+  totalStars: 5,
+  newBadges: [],
+  ...overrides,
+});
+
+describe('TopicReaderPage', () => {
+  it('shows the header, the progress bar and sections up to the saved one', async () => {
+    renderPage(topicRoute(topic()));
+    expect(await screen.findByRole('heading', { name: 'Making sauce' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Pasta basics/ })).toHaveAttribute('href', `/learn/courses/${COURSE_ID}`);
+    expect(await screen.findByText('Topic 2 of 3')).toBeInTheDocument();
+    expect(await screen.findByText('⭐ 4')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Previous topic' })).toHaveAttribute('href', `/learn/topics/${T1}`);
+    expect(screen.getByText('First paragraph')).toBeInTheDocument();
+    expect(screen.getByText('Salt the water')).toBeInTheDocument();
+    expect(screen.queryByText('Last paragraph')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+  });
+
+  it('puts key ideas in a 💡 callout', async () => {
+    renderPage(topicRoute(topic()));
+    const idea = await screen.findByText('Salt the water');
+    expect(idea.closest('.reader__idea')).toHaveTextContent('💡');
+  });
+
+  it('reveals the next section, saves progress and turns Continue into Mark as complete', async () => {
+    const api = renderPage({
+      ...topicRoute(topic()),
+      [`PUT /api/learn/topics/${T2}/progress`]: { status: 200, body: summary(T2, 2, 'Making sauce') },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Last paragraph')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
+    const put = api.calls.find((call) => call.key === `PUT /api/learn/topics/${T2}/progress`);
+    expect(JSON.parse(String(put?.init?.body))).toEqual({ lastSectionIndex: 2 });
+  });
+
+  it('saves progress 0 once when a topic is opened for the first time', async () => {
+    const api = renderPage({
+      ...topicRoute(topic({ lastSectionIndex: null, percent: 0 })),
+      [`PUT /api/learn/topics/${T2}/progress`]: { status: 200, body: summary(T2, 2, 'Making sauce') },
+    });
+    expect(await screen.findByText('First paragraph')).toBeInTheDocument();
+    expect(screen.queryByText('Salt the water')).not.toBeInTheDocument();
+    await waitFor(() => expect(api.calls.some((call) => call.key.startsWith('PUT'))).toBe(true));
+    const puts = api.calls.filter((call) => call.key.startsWith('PUT'));
+    expect(puts).toHaveLength(1);
+    expect(JSON.parse(String(puts[0]?.init?.body))).toEqual({ lastSectionIndex: 0 });
+  });
+
+  it('sends one completion request on a double click, then toasts and opens the next topic', async () => {
+    const api = renderPage({
+      ...topicRoute(topic({ lastSectionIndex: 2 })),
+      ...completeRoute({ status: 200, body: result() }),
+      ...topicRoute(topic({ id: T3, position: 3, title: 'Plating', lastSectionIndex: null }), T3),
+      [`PUT /api/learn/topics/${T3}/progress`]: { status: 200, body: summary(T3, 3, 'Plating') },
+    });
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+
+    expect(await screen.findByText('+1 ⭐ Topic done!')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Plating' })).toBeInTheDocument();
+    expect(api.calls.filter((call) => call.key.startsWith('POST'))).toHaveLength(1);
+  });
+
+  it('goes back to the course when there is no next topic', async () => {
+    renderPage({
+      ...topicRoute(topic({ lastSectionIndex: 2, nextTopicId: null })),
+      ...completeRoute({ status: 200, body: result({ starsEarned: 0 }) }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+    expect(await screen.findByText('Topic already completed')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(`/learn/courses/${COURSE_ID}`);
+  });
+
+  it('opens the celebration with the result when the course is completed', async () => {
+    renderPage({
+      ...topicRoute(topic({ lastSectionIndex: 2, nextTopicId: null })),
+      ...completeRoute({
+        status: 200,
+        body: result({
+          starsEarned: 4,
+          courseCompleted: true,
+          totalStars: 8,
+          newBadges: [{ id: 'first-steps', name: 'First Steps', icon: '🌱', threshold: 1, earned: true }],
+        }),
+      }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(`/learn/courses/${COURSE_ID}/celebrate`),
+    );
+  });
+
+  it('shows section text literally', async () => {
+    renderPage(
+      topicRoute(topic({ lastSectionIndex: 0, sections: [{ type: 'text', text: '<script>alert(1)</script>' }] })),
+    );
+    expect(await screen.findByText('<script>alert(1)</script>')).toBeInTheDocument();
+  });
+
+  it('shows a friendly message for a locked topic with a link back to the catalog', async () => {
+    renderPage({
+      [`GET /api/learn/topics/${T2}`]: {
+        status: 403,
+        body: { code: 'TOPIC_LOCKED' },
+      },
+    });
+    expect(await screen.findByText('Finish the previous topic first.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the catalog' })).toHaveAttribute('href', '/learn');
+  });
+
+  it('shows the API message on NOT_FINISHED and keeps the button usable', async () => {
+    renderPage({
+      ...topicRoute(topic({ lastSectionIndex: 2 })),
+      ...completeRoute({ status: 409, body: { code: 'NOT_FINISHED' } }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Read to the end of the topic first.');
+    expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeEnabled();
+  });
+
+  it('shows every section of a completed topic with a link to the next topic', async () => {
+    const api = renderPage(topicRoute(topic({ completed: true, percent: 100, lastSectionIndex: 2 })));
+    expect(await screen.findByText('Last paragraph')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as complete ✓' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Next topic →' })).toHaveAttribute('href', `/learn/topics/${T3}`);
+    expect(api.calls.some((call) => call.key.startsWith('PUT') || call.key.startsWith('POST'))).toBe(false);
+  });
+
+  it('offers Back to course for a completed last topic', async () => {
+    renderPage(topicRoute(topic({ completed: true, lastSectionIndex: 2, nextTopicId: null })));
+    expect(await screen.findByRole('link', { name: 'Back to course' })).toHaveAttribute(
+      'href',
+      `/learn/courses/${COURSE_ID}`,
+    );
+  });
+});
