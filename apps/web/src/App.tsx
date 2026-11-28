@@ -5,6 +5,7 @@ import { useAuth } from './auth/AuthProvider';
 import { AppShell } from './components/AppShell';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
+import { CreatorDashboardPage } from './pages/create/CreatorDashboardPage';
 import { AchievementsPage } from './pages/learn/AchievementsPage';
 import { CatalogPage } from './pages/learn/CatalogPage';
 import { CelebrationPage } from './pages/learn/CelebrationPage';
@@ -61,7 +62,7 @@ export function App() {
         <Route path="/learn/topics/:id" element={<TopicReaderPage />} />
         <Route path="/learn/achievements" element={<AchievementsPage />} />
         <Route element={<RequireAuth roles={['creator']}><Outlet /></RequireAuth>}>
-          <Route path="/create" element={<Placeholder title="My workspace" />} />
+          <Route path="/create" element={<CreatorDashboardPage />} />
           <Route path="/create/new" element={<Placeholder title="New course" />} />
           <Route path="/create/courses/:id" element={<Placeholder title="Course" />} />
         </Route>
