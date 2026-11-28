@@ -39,7 +39,7 @@ export function AdminUsersPage() {
   });
 
   return (
-    <main className="page admin-users">
+    <div className="page admin-users">
       <Link to="/" className="admin-users__back">
         ← Home
       </Link>
@@ -83,6 +83,6 @@ export function AdminUsersPage() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
