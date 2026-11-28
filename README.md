@@ -108,9 +108,7 @@ Done:
 - The AI provider layer.
 - The course creation API with background generation.
 - The learner API (catalog, progress, stars).
-- The sign-in, admin and learner catalog and course screens.
-
-In progress: the remaining learner and creator screens.
+- All screens: sign-in, admin users, the learner catalog, course, reader, celebration and achievements, and the creator workspace, new course, outline chat, generation and publishing.
 
 Planned: quizzes (true/false and multiple choice).
 
