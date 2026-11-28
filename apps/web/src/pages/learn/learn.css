@@ -59,3 +59,136 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.course__back {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.course__header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.course__icon {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.course__heading {
+  min-width: 0;
+}
+
+.course__heading h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.course__meta {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+}
+
+.course__overall {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 12px;
+}
+
+.course__overall .ui-progress {
+  flex: 1;
+}
+
+.course__percent {
+  font-weight: 700;
+}
+
+.course__banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--radius-card, 14px);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.course__banner--done {
+  color: var(--confirm);
+}
+
+.course__topics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.course__topic {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px;
+  box-sizing: border-box;
+  color: inherit;
+  text-decoration: none;
+}
+
+.course__topic--current {
+  outline: 2px solid var(--primary);
+}
+
+.course__topic--locked {
+  opacity: 0.55;
+}
+
+.course__topic-icon {
+  flex: none;
+  width: 28px;
+  text-align: center;
+  font-size: 22px;
+}
+
+.course__topic-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.course__topic-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.course__topic-summary {
+  font-size: 13px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.course__topic-done {
+  flex: none;
+  font-weight: 700;
+  color: var(--confirm);
+}
+
+.course__topic-action {
+  flex: none;
+}
+
+@media (max-width: 599px) {
+  .course__topic {
+    flex-wrap: wrap;
+  }
+
+  .course__topic-action {
+    margin-left: 40px;
+  }
+}
