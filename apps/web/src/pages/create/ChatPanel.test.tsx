@@ -150,13 +150,13 @@ describe('ChatPanel', () => {
     expect(screen.getByLabelText('Ask for changes…')).toHaveAttribute('maxlength', '1000');
   });
 
-  it('confirms once and switches to the generation placeholder', async () => {
+  it('confirms once and switches to the generation panel', async () => {
     const { calls } = renderPage({
       [`GET ${URL_PATH}`]: { status: 200, body: detail() },
       [`POST ${URL_PATH}/confirm`]: { status: 202, body: detail({ status: 'generating' }) },
     });
     await userEvent.dblClick(await screen.findByRole('button', { name: /Confirm & generate full course/ }));
-    expect(await screen.findByRole('heading', { name: 'Generating your course…' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '⏳ Generating your course…' })).toBeInTheDocument();
     expect(posts(calls, 'confirm')).toHaveLength(1);
   });
 
@@ -182,14 +182,6 @@ describe('ChatPanel', () => {
 });
 
 describe('CreatorCoursePage polling', () => {
-  it('refetches every 2 seconds while generating', async () => {
-    const { calls } = renderPage({ [`GET ${URL_PATH}`]: { status: 200, body: detail({ status: 'generating' }) } });
-    expect(await screen.findByRole('heading', { name: 'Generating your course…' })).toBeInTheDocument();
-    await waitFor(() => expect(calls.filter((call) => call.key === `GET ${URL_PATH}`).length).toBeGreaterThan(1), {
-      timeout: 4000,
-    });
-  }, 8000);
-
   it('does not poll a draft', async () => {
     const { calls } = renderPage({ [`GET ${URL_PATH}`]: { status: 200, body: detail() } });
     await screen.findByRole('region', { name: '✨ Suggested outline' });

@@ -222,3 +222,75 @@
 .chat__confirm {
   align-self: stretch;
 }
+
+.gen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gen__title,
+.gen h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gen__count,
+.gen__note {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.gen__error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.gen__topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gen__topic {
+  overflow-wrap: anywhere;
+}
+
+.gen__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gen__details summary {
+  cursor: pointer;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.gen__sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.gen__text,
+.gen__idea p {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.gen__idea {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--star);
+  border: 2px solid var(--border);
+}

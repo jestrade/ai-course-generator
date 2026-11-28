@@ -4,6 +4,7 @@ import { getCreatorCourse } from '../../api/endpoints';
 import { messageFor } from '../../api/errors';
 import { qk } from '../../api/queryKeys';
 import { ChatPanel } from './ChatPanel';
+import { GenerationPanel } from './GenerationPanel';
 import './create.css';
 
 const POLL_MS = 2000;
@@ -42,7 +43,7 @@ export function CreatorCoursePage() {
       <Link to="/create" className="course__back">
         ← My workspace
       </Link>
-      {course.status === 'draft' ? <ChatPanel course={course} /> : <h1>Generating your course…</h1>}
+      {course.status === 'draft' ? <ChatPanel course={course} /> : <GenerationPanel course={course} />}
     </div>
   );
 }
