@@ -3,11 +3,6 @@ import type { Page } from '@playwright/test';
 /** A v4-shaped UUID: the shared zod schemas reject anything else. */
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-export const viewports = [
-  { name: 'desktop', width: 1280, height: 800 },
-  { name: 'mobile', width: 375, height: 812 },
-];
-
 const user = (role: 'student' | 'creator' | 'admin') => ({
   id: uuid(role === 'student' ? 1 : role === 'creator' ? 2 : 3),
   email: `${role}@example.com`,
