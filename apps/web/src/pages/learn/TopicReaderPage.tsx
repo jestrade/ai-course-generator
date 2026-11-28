@@ -84,8 +84,10 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
 
   function showNext() {
     setError(null);
-    progress.mutate(visible);
-    setVisible(visible + 1);
+    const revealed = visible;
+    // A failed save hides the section again so Continue can send the save once more.
+    progress.mutate(revealed, { onError: () => setVisible(revealed) });
+    setVisible(revealed + 1);
   }
 
   return (
@@ -135,11 +137,17 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
             {topic.nextTopicId ? 'Next topic →' : 'Back to course'}
           </Link>
         ) : atEnd ? (
-          <button type="button" className="btn btn--confirm" disabled={complete.isPending} onClick={finish}>
+          <button
+            key="complete"
+            type="button"
+            className="btn btn--confirm"
+            disabled={complete.isPending || progress.isPending}
+            onClick={finish}
+          >
             Mark as complete ✓
           </button>
         ) : (
-          <button type="button" className="btn" onClick={showNext}>
+          <button key="continue" type="button" className="btn" onClick={showNext}>
             Continue
           </button>
         )}

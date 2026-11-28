@@ -14,6 +14,9 @@ describe('messageFor', () => {
     ['AI_NOT_CONFIGURED', "AI isn't set up on this server yet."],
     ['RETRY_LIMIT_REACHED', 'This course has used all its retries.'],
     ['INVALID_STATUS', "That action isn't available right now."],
+    ['NO_TOPICS', 'An outline needs at least 3 topics.'],
+    ['NOT_A_DRAFT', 'This course is no longer a draft.'],
+    ['FORBIDDEN', "You don't have access to this."],
   ])('maps %s', (code, text) => {
     expect(messageFor(new ApiError(409, code))).toBe(text);
   });

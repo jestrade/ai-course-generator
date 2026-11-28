@@ -148,6 +148,45 @@ describe('TopicReaderPage', () => {
     expect(JSON.parse(String(put?.init?.body))).toEqual({ lastSectionIndex: 2 });
   });
 
+  it('double clicking Continue on the second-to-last section sends no completion request', async () => {
+    const api = renderPage({
+      ...topicRoute(topic()),
+      [`PUT /api/learn/topics/${T2}/progress`]: { status: 200, body: summary(T2, 2, 'Making sauce') },
+      ...completeRoute({ status: 409, body: { code: 'NOT_FINISHED' } }),
+    });
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByText('Last paragraph')).toBeInTheDocument();
+    await waitFor(() => expect(api.calls.some((call) => call.key.startsWith('PUT'))).toBe(true));
+    expect(api.calls.some((call) => call.key.startsWith('POST'))).toBe(false);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a failed progress save brings Continue back so the learner can retry', async () => {
+    let puts = 0;
+    const api = renderPage({
+      ...topicRoute(topic({ nextTopicId: null })),
+      [`PUT /api/learn/topics/${T2}/progress`]: () => {
+        puts += 1;
+        return puts === 1
+          ? { status: 500, body: { code: 'BOOM' } }
+          : { status: 200, body: summary(T2, 2, 'Making sauce') };
+      },
+      ...completeRoute({ status: 200, body: result({ starsEarned: 0 }) }),
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
+    expect(screen.queryByText('Last paragraph')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark as complete ✓' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('Last paragraph')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+    expect(await screen.findByText('Topic already completed')).toBeInTheDocument();
+    expect(api.calls.filter((call) => call.key.startsWith('PUT'))).toHaveLength(2);
+  });
+
   it('saves progress 0 once when a topic is opened for the first time', async () => {
     const api = renderPage({
       ...topicRoute(topic({ lastSectionIndex: null, percent: 0 })),

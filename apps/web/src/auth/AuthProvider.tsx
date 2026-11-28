@@ -7,6 +7,8 @@ interface AuthState {
   user: UserDto | null;
   loading: boolean;
   logout(): Promise<void>;
+  /** Drops the signed-in user locally, after the API answered 401. */
+  expireSession(): void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -38,7 +40,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const value = useMemo(() => ({ ...session, logout }), [session, logout]);
+  const expireSession = useCallback(() => setSession({ user: null, loading: false }), []);
+
+  const value = useMemo(() => ({ ...session, logout, expireSession }), [session, logout, expireSession]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
