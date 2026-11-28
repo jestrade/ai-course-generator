@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '../../auth/AuthProvider';
 import { ToastProvider } from '../../components/Toast';
 import { makeUser, stubApi, type FakeRoutes } from '../../test/fakeApi';
+import { CelebrationPage } from './CelebrationPage';
 import { TopicReaderPage } from './TopicReaderPage';
 
 const COURSE_ID = '00000000-0000-4000-8000-000000000001';
@@ -86,6 +87,7 @@ function renderPage(routes: FakeRoutes, topicId = T2) {
           <AuthProvider>
             <Routes>
               <Route path="/learn/topics/:id" element={<TopicReaderPage />} />
+              <Route path="/learn/courses/:id/celebrate" element={<CelebrationPage />} />
               <Route path="*" element={<LocationProbe />} />
             </Routes>
           </AuthProvider>
@@ -197,9 +199,12 @@ describe('TopicReaderPage', () => {
       }),
     });
     await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(`/learn/courses/${COURSE_ID}/celebrate`),
-    );
+
+    expect(await screen.findByRole('heading', { name: 'Course completed!' })).toBeInTheDocument();
+    expect(screen.getByText('Pasta basics')).toBeInTheDocument();
+    expect(screen.getByText('+4 ⭐')).toBeInTheDocument();
+    expect(screen.getByText('Total: 8 stars')).toBeInTheDocument();
+    expect(screen.getByText('🌱 First Steps')).toBeInTheDocument();
   });
 
   it('shows section text literally', async () => {
