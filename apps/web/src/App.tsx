@@ -5,6 +5,7 @@ import { useAuth } from './auth/AuthProvider';
 import { AppShell } from './components/AppShell';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
+import { CatalogPage } from './pages/learn/CatalogPage';
 import { ProfilePage } from './pages/ProfilePage';
 
 const HOME: Record<Role, string> = {
@@ -50,7 +51,7 @@ export function App() {
         }
       >
         <Route path="/" element={<RoleHome />} />
-        <Route path="/learn" element={<Placeholder title="Courses" />} />
+        <Route path="/learn" element={<CatalogPage />} />
         <Route path="/learn/courses/:id" element={<Placeholder title="Course" />} />
         <Route path="/learn/courses/:id/celebrate" element={<Placeholder title="Course completed" />} />
         <Route path="/learn/topics/:id" element={<Placeholder title="Topic" />} />
