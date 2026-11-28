@@ -338,3 +338,65 @@
     animation: none;
   }
 }
+
+.achievements__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.achievements__total {
+  flex: 1 1 140px;
+  margin: 0;
+  padding: 14px 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.achievements__next {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  font-weight: 600;
+}
+
+.achievements__next-text {
+  margin: 0 0 8px;
+}
+
+.achievements__badges {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.badge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.badge-card__icon {
+  font-size: 36px;
+}
+
+.badge-card__name {
+  font-weight: 700;
+}
+
+.badge-card__threshold {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.badge-card--locked {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
