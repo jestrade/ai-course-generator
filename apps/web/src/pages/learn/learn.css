@@ -260,11 +260,6 @@
   margin-left: auto;
 }
 
-.btn--confirm {
-  background: var(--confirm);
-  box-shadow: 0 3px 0 var(--confirm-dark);
-}
-
 .celebrate {
   text-align: center;
 }

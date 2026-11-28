@@ -5,7 +5,9 @@ import { useAuth } from './auth/AuthProvider';
 import { AppShell } from './components/AppShell';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { LoginPage } from './pages/LoginPage';
+import { CreatorCoursePage } from './pages/create/CreatorCoursePage';
 import { CreatorDashboardPage } from './pages/create/CreatorDashboardPage';
+import { NewCoursePage } from './pages/create/NewCoursePage';
 import { AchievementsPage } from './pages/learn/AchievementsPage';
 import { CatalogPage } from './pages/learn/CatalogPage';
 import { CelebrationPage } from './pages/learn/CelebrationPage';
@@ -39,11 +41,6 @@ function RoleHome() {
   return <Navigate to={user ? HOME[user.role] : '/login'} replace />;
 }
 
-/** Stands in for a screen that a later task builds. */
-function Placeholder({ title }: { title: string }) {
-  return <h1>{title}</h1>;
-}
-
 export function App() {
   return (
     <Routes>
@@ -63,8 +60,8 @@ export function App() {
         <Route path="/learn/achievements" element={<AchievementsPage />} />
         <Route element={<RequireAuth roles={['creator']}><Outlet /></RequireAuth>}>
           <Route path="/create" element={<CreatorDashboardPage />} />
-          <Route path="/create/new" element={<Placeholder title="New course" />} />
-          <Route path="/create/courses/:id" element={<Placeholder title="Course" />} />
+          <Route path="/create/new" element={<NewCoursePage />} />
+          <Route path="/create/courses/:id" element={<CreatorCoursePage />} />
         </Route>
         <Route
           path="/admin/users"

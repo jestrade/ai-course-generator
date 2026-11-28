@@ -39,6 +39,17 @@ body {
   box-shadow: var(--shadow-button);
 }
 
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn--confirm {
+  background: var(--confirm);
+  box-shadow: 0 3px 0 var(--confirm-dark);
+}
+
 .btn:focus-visible,
 a:focus-visible,
 button:focus-visible,
