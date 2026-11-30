@@ -6,8 +6,8 @@ Creators describe a course idea, an AI model proposes a title and topics, the cr
 
 | Role | Can |
 |---|---|
-| **Student** | Browse published courses, read topics (each one unlocks the next), earn stars (+1 per topic, +3 per finished course) and badges. |
-| **Creator** | Everything a student can do, plus start a course from an idea, refine the outline by chat, generate the content, retry failed topics, publish and unpublish. |
+| **Student** | Browse published courses, read topics (each one unlocks the next), earn stars (+1 per topic, +3 per finished course) and badges, and check what they learned with a 5-question quiz after a topic (no stars or locks from scores). |
+| **Creator** | Everything a student can do, plus start a course from an idea, refine the outline by chat, generate the content, retry failed topics, review each topic's generated quiz with the correct answers marked, publish and unpublish. |
 | **Admin** | Everything a student can do, plus manage users: change roles, enable or disable accounts. |
 
 Everyone signs in with Google. New accounts are students; emails listed in `ADMIN_EMAILS` become admins at sign-in.
@@ -109,7 +109,6 @@ Done:
 - The course creation API with background generation.
 - The learner API (catalog, progress, stars).
 - All screens: sign-in, admin users, the learner catalog, course, reader, celebration and achievements, and the creator workspace, new course, outline chat, generation and publishing.
-
-Planned: quizzes (true/false and multiple choice).
+- Quizzes: five true/false and multiple choice questions generated with each topic, a learner quiz page with scores, and a quiz preview for creators.
 
 Not verified yet: a real Google sign-in and a real call to Gemini or Ollama.
