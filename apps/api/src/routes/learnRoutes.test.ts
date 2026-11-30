@@ -1,3 +1,4 @@
+import type { CourseStatus, QuizQuestion } from '@coursegen/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../app';
@@ -202,5 +203,155 @@ describe('unpublished courses', () => {
     const { get } = await setup();
     expect((await get('/api/learn/courses/not-a-uuid')).statusCode).toBe(404);
     expect((await get('/api/learn/topics/00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+  });
+});
+
+describe('quizzes', () => {
+  const questions: QuizQuestion[] = [
+    { kind: 'true_false', prompt: 'Is it?', options: ['True', 'False'], correctIndex: 0, explanation: 'Because yes.' },
+    { kind: 'multiple_choice', prompt: 'Which one?', options: ['A', 'B', 'C', 'D'], correctIndex: 2, explanation: 'It is C.' },
+    { kind: 'multiple_choice', prompt: 'Which other?', options: ['A', 'B', 'C', 'D'], correctIndex: 1, explanation: 'It is B.' },
+    { kind: 'true_false', prompt: 'Really?', options: ['True', 'False'], correctIndex: 1, explanation: 'No.' },
+    { kind: 'multiple_choice', prompt: 'Last?', options: ['A', 'B', 'C', 'D'], correctIndex: 3, explanation: 'It is D.' },
+  ];
+  const perfect = [0, 2, 1, 1, 3];
+
+  async function quizSetup(opts: { withQuizzes?: QuizQuestion[]; status?: CourseStatus } = {}) {
+    const deps: AppDeps = createTestDeps(db.pool);
+    const app = buildApp(deps);
+    apps.push(app);
+    const fixture = await createCourseFixture(db.pool, {
+      sectionsPerTopic: 3,
+      withQuizzes: 'withQuizzes' in opts ? opts.withQuizzes : questions,
+      status: opts.status,
+    });
+    const student = await signInAs(deps, 'student', 'quiz-student');
+    const [first, second] = fixture.topicIds as [string, string];
+    const quiz = (topicId: string) =>
+      app.inject({ method: 'GET', url: `/api/learn/topics/${topicId}/quiz`, cookies: student.cookies });
+    const attempt = (topicId: string, answers: unknown) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/learn/topics/${topicId}/quiz/attempts`,
+        cookies: student.cookies,
+        payload: { answers },
+      });
+    const finish = async (topicId: string) => {
+      await app.inject({
+        method: 'PUT',
+        url: `/api/learn/topics/${topicId}/progress`,
+        cookies: student.cookies,
+        payload: { lastSectionIndex: 2 },
+      });
+      await app.inject({ method: 'POST', url: `/api/learn/topics/${topicId}/complete`, cookies: student.cookies });
+    };
+    const stored = async () => Number((await db.pool.query('select count(*) from quiz_attempts')).rows[0].count);
+    const course = async () =>
+      (await app.inject({ method: 'GET', url: `/api/learn/courses/${fixture.courseId}`, cookies: student.cookies })).json();
+    return { fixture, first, second, quiz, attempt, finish, stored, course };
+  }
+
+  it('GET quiz returns 5 questions without correctIndex or explanation', async () => {
+    const { first, finish, quiz } = await quizSetup();
+    await finish(first);
+    const res = await quiz(first);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain('correctIndex');
+    expect(res.body).not.toContain('explanation');
+    const body = res.json();
+    expect(body.questions).toHaveLength(5);
+    expect(body.questions[1]).toEqual({ kind: 'multiple_choice', prompt: 'Which one?', options: ['A', 'B', 'C', 'D'] });
+    expect(body).toMatchObject({ topicId: first, courseTitle: 'Fixture course', topicTitle: 'Topic 1', bestScore: null, total: 5 });
+  });
+
+  it('GET quiz on a topic not completed answers 403 TOPIC_NOT_COMPLETED', async () => {
+    const { first, quiz } = await quizSetup();
+    const res = await quiz(first);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ code: 'TOPIC_NOT_COMPLETED' });
+  });
+
+  it('GET quiz on a completed topic without a quiz answers 404 QUIZ_NOT_AVAILABLE', async () => {
+    const { first, finish, quiz } = await quizSetup({ withQuizzes: undefined });
+    await finish(first);
+    const res = await quiz(first);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ code: 'QUIZ_NOT_AVAILABLE' });
+  });
+
+  it('GET quiz on a locked topic answers 403 TOPIC_LOCKED', async () => {
+    const { second, quiz } = await quizSetup();
+    const res = await quiz(second);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ code: 'TOPIC_LOCKED' });
+  });
+
+  it('on an unpublished course answers 404 and an attempt is not stored', async () => {
+    const { first, quiz, attempt, stored } = await quizSetup({ status: 'ready' });
+    expect((await quiz(first)).statusCode).toBe(404);
+    expect((await attempt(first, perfect)).statusCode).toBe(404);
+    expect(await stored()).toBe(0);
+  });
+
+  it('POST attempts grades on the server and stores the attempt', async () => {
+    const { first, finish, attempt, stored } = await quizSetup();
+    await finish(first);
+    const res = await attempt(first, [0, 2, 1, 0, 0]);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      score: 3,
+      total: 5,
+      bestScore: 3,
+      results: [
+        { yourAnswer: 0, correctIndex: 0, correct: true, explanation: 'Because yes.' },
+        { yourAnswer: 2, correctIndex: 2, correct: true, explanation: 'It is C.' },
+        { yourAnswer: 1, correctIndex: 1, correct: true, explanation: 'It is B.' },
+        { yourAnswer: 0, correctIndex: 1, correct: false, explanation: 'No.' },
+        { yourAnswer: 0, correctIndex: 3, correct: false, explanation: 'It is D.' },
+      ],
+    });
+    expect(await stored()).toBe(1);
+  });
+
+  it.each([
+    ['4 answers', [0, 0, 0, 0]],
+    ['an index of 4 on a multiple choice', [0, 4, 0, 0, 0]],
+    ['an index of 2 on a true/false', [2, 0, 0, 0, 0]],
+    ['a negative index', [0, 0, 0, 0, -1]],
+    ['a non-integer index', [0, 0, 0, 0, 1.5]],
+  ])('POST attempts with %s answers 400 INVALID_REQUEST and stores nothing', async (_name, answers) => {
+    const { first, finish, attempt, stored } = await quizSetup();
+    await finish(first);
+    const res = await attempt(first, answers);
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ code: 'INVALID_REQUEST' });
+    expect(await stored()).toBe(0);
+  });
+
+  it('a lower retake keeps the higher bestScore in the result and in the course detail', async () => {
+    const { first, finish, attempt, quiz, course } = await quizSetup();
+    await finish(first);
+    expect((await attempt(first, perfect)).json()).toMatchObject({ score: 5, bestScore: 5 });
+    const retake = await attempt(first, [1, 0, 0, 0, 0]);
+    expect(retake.json()).toMatchObject({ score: 0, bestScore: 5 });
+    expect((await quiz(first)).json().bestScore).toBe(5);
+    expect((await course()).topics[0]).toMatchObject({ hasQuiz: true, quizBestScore: 5 });
+  });
+
+  it('course detail reports hasQuiz and quizBestScore per topic', async () => {
+    const { first, finish, attempt, course } = await quizSetup();
+    expect((await course()).topics.map((t: { hasQuiz: boolean; quizBestScore: number | null }) => [t.hasQuiz, t.quizBestScore])).toEqual([
+      [true, null],
+      [true, null],
+      [true, null],
+    ]);
+    await finish(first);
+    await attempt(first, [0, 2, 1, 1, 0]);
+    expect((await course()).topics[0].quizBestScore).toBe(4);
+  });
+
+  it('course detail reports hasQuiz false for a course without quizzes', async () => {
+    const { course } = await quizSetup({ withQuizzes: undefined });
+    expect((await course()).topics.every((t: { hasQuiz: boolean }) => t.hasQuiz === false)).toBe(true);
   });
 });

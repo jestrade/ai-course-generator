@@ -1,4 +1,4 @@
-import { catalogQuerySchema, progressInputSchema, roleSchema } from '@coursegen/shared';
+import { catalogQuerySchema, progressInputSchema, quizAttemptInputSchema, roleSchema } from '@coursegen/shared';
 import type { FastifyInstance } from 'fastify';
 import { requireRole } from '../auth/requireRole';
 import type { LearningService } from '../learning/learningService';
@@ -33,6 +33,16 @@ export function registerLearnRoutes(app: FastifyInstance, learning: LearningServ
   app.post<{ Params: Params }>('/api/learn/topics/:id/complete', signedIn, async (request) =>
     learning.complete(request.user!.id, request.params.id),
   );
+
+  app.get<{ Params: Params }>('/api/learn/topics/:id/quiz', signedIn, async (request) =>
+    learning.quiz(request.user!.id, request.params.id),
+  );
+
+  app.post<{ Params: Params }>('/api/learn/topics/:id/quiz/attempts', signedIn, async (request, reply) => {
+    const input = quizAttemptInputSchema.safeParse(request.body);
+    if (!input.success) return reply.code(400).send(invalid);
+    return learning.submitQuiz(request.user!.id, request.params.id, input.data.answers);
+  });
 
   app.get('/api/me/rewards', signedIn, async (request) => learning.rewards(request.user!.id));
 }

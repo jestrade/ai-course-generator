@@ -12,6 +12,7 @@ import { loadEnv } from './env';
 import { createPgBossQueue } from './jobs/pgBossQueue';
 import { createTopicContentHandler } from './jobs/topicContentJob';
 import { createTopicQuizHandler } from './jobs/topicQuizJob';
+import { createAttemptStore } from './quizzes/attemptStore';
 import { createQuizStore } from './quizzes/quizStore';
 import { createCatalogStore } from './learning/catalogStore';
 import { createProgressStore } from './learning/progressStore';
@@ -44,6 +45,7 @@ const app = buildApp(
     topics,
     queue,
     quizzes,
+    attempts: createAttemptStore(pool),
     catalog: createCatalogStore(pool),
     progress: createProgressStore(pool),
     rewards: createRewardStore(pool),

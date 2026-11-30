@@ -22,6 +22,8 @@ export interface PublishedTopic {
   title: string;
   summary: string;
   sections: Section[];
+  /** A ready quiz exists for this topic. */
+  hasQuiz: boolean;
 }
 
 export interface CatalogStore {
@@ -70,7 +72,9 @@ export function createCatalogStore(pool: Pool): CatalogStore {
       const course = rows[0];
       if (!course) return null;
       const topics = await pool.query<PublishedTopic>(
-        'select id, position, title, summary, sections from topics where course_id = $1 order by position',
+        `select t.id, t.position, t.title, t.summary, t.sections,
+                exists (select 1 from topic_quizzes q where q.topic_id = t.id and q.status = 'ready') as "hasQuiz"
+         from topics t where t.course_id = $1 order by t.position`,
         [courseId],
       );
       return { course, topics: topics.rows };
@@ -82,6 +86,7 @@ export function createCatalogStore(pool: Pool): CatalogStore {
         PublishedTopic & { courseId: string; courseTitle: string; previousTopicId: string | null; nextTopicId: string | null }
       >(
         `select t.id, t.position, t.title, t.summary, t.sections,
+                exists (select 1 from topic_quizzes q where q.topic_id = t.id and q.status = 'ready') as "hasQuiz",
                 c.id as "courseId", c.title as "courseTitle",
                 (select o.id from topics o where o.course_id = c.id and o.position = t.position - 1) as "previousTopicId",
                 (select o.id from topics o where o.course_id = c.id and o.position = t.position + 1) as "nextTopicId"

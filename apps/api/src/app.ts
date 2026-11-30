@@ -9,6 +9,7 @@ import { CourseError } from './courses/errors';
 import { createGenerationService } from './courses/generationService';
 import type { TopicStore } from './courses/topicStore';
 import type { JobQueue } from './jobs/jobQueue';
+import type { AttemptStore } from './quizzes/attemptStore';
 import type { QuizStore } from './quizzes/quizStore';
 import type { CatalogStore } from './learning/catalogStore';
 import { createLearningService } from './learning/learningService';
@@ -38,6 +39,7 @@ export interface AppDeps {
   topics: TopicStore;
   queue: JobQueue;
   quizzes: QuizStore;
+  attempts: AttemptStore;
   catalog: CatalogStore;
   progress: ProgressStore;
   rewards: RewardStore;

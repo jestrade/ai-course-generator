@@ -13,6 +13,8 @@ Learners only ever see **published** courses. An unpublished course, and its top
 | `GET /api/learn/topics/:id` | `LearnerTopicDto`: the topic's `sections` and `nextTopicId`. |
 | `PUT /api/learn/topics/:id/progress` `{ lastSectionIndex }` | `LearnerTopicSummaryDto` |
 | `POST /api/learn/topics/:id/complete` | `CompletionResultDto` |
+| `GET /api/learn/topics/:id/quiz` | `LearnerQuizDto`: the questions without `correctIndex` or `explanation`, plus `bestScore` (or `null`). |
+| `POST /api/learn/topics/:id/quiz/attempts` `{ answers }` | `QuizResultDto`: `score`, `total`, `bestScore` and, per question, `yourAnswer`, `correctIndex`, `correct`, `explanation`. |
 | `GET /api/me/rewards` | `RewardsDto` |
 
 ## Rules
@@ -24,6 +26,14 @@ Learners only ever see **published** courses. An unpublished course, and its top
   - Course percent is completed topics over total topics.
   - Course state is `new`, `in_progress` or `completed`.
 - **Completing:** a topic can only be completed once its last section is reached; otherwise the answer is `409 NOT_FINISHED`. Completing it again answers `200` with `starsEarned: 0`, so a double click is harmless.
+
+## Quizzes
+
+- Both quiz endpoints check, in order: the course is published and the topic unlocked (`404` / `403 TOPIC_LOCKED`), the topic is completed (`403 TOPIC_NOT_COMPLETED`), and a ready quiz exists (`404 QUIZ_NOT_AVAILABLE`). Older courses, and courses still generating, have no quiz.
+- `answers` holds one index per question. A body with the wrong length, or an index outside the options of its question, answers `400 INVALID_REQUEST` and stores nothing.
+- Grading happens on the server and every attempt is stored. `bestScore` is the highest score over all attempts, so a lower retake keeps it.
+- Topic summaries carry `hasQuiz` (a ready quiz exists) and `quizBestScore` (`null` before the first attempt).
+- Quiz scores award no stars and never block reading or unlocking.
 
 ## Rewards
 
@@ -50,8 +60,10 @@ The error body is always `{ "code": "..." }`.
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `INVALID_REQUEST` | Bad filter, or `lastSectionIndex` that is not an integer from 0 to the last section. |
+| 400 | `INVALID_REQUEST` | Bad filter, `lastSectionIndex` that is not an integer from 0 to the last section, or quiz `answers` that do not match the quiz. |
 | 401 | `UNAUTHENTICATED` | No session. |
 | 403 | `TOPIC_LOCKED` | The previous topic is not completed yet. |
+| 403 | `TOPIC_NOT_COMPLETED` | The quiz of a topic that is not completed yet. |
 | 404 | `NOT_FOUND` | Unknown id, or the course is not published. |
+| 404 | `QUIZ_NOT_AVAILABLE` | The topic has no ready quiz. |
 | 409 | `NOT_FINISHED` | Complete was called before the last section was reached. |

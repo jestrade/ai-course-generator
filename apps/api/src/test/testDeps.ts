@@ -6,6 +6,7 @@ import { createCategoryStore } from '../courses/categoryStore';
 import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
 import { createFakeQueue } from '../jobs/fakeQueue';
+import { createAttemptStore } from '../quizzes/attemptStore';
 import { createQuizStore } from '../quizzes/quizStore';
 import { createCatalogStore } from '../learning/catalogStore';
 import { createProgressStore } from '../learning/progressStore';
@@ -31,6 +32,7 @@ export function createTestDeps(pool: Pool, overrides: Partial<AppDeps> = {}): Ap
     topics: createTopicStore(pool),
     queue: createFakeQueue(),
     quizzes: createQuizStore(pool),
+    attempts: createAttemptStore(pool),
     catalog: createCatalogStore(pool),
     progress: createProgressStore(pool),
     rewards: createRewardStore(pool),
