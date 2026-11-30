@@ -293,4 +293,89 @@ describe('TopicReaderPage', () => {
       `/learn/courses/${COURSE_ID}`,
     );
   });
+
+  describe('quiz offer', () => {
+    it('completing a topic with a quiz shows the offer instead of navigating', async () => {
+      let completed = false;
+      const api = renderPage({
+        [`GET /api/learn/topics/${T2}`]: () => ({
+          status: 200,
+          body: topic({ lastSectionIndex: 2, hasQuiz: true, completed }),
+        }),
+        [`POST /api/learn/topics/${T2}/complete`]: () => {
+          completed = true;
+          return { status: 200, body: result() };
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+
+      expect(await screen.findByText('Topic complete!')).toBeInTheDocument();
+      expect(screen.getByText('Want to check what you understood? 5 quick questions, no pressure.')).toBeInTheDocument();
+      expect(screen.getByText('+1 ⭐ Topic done!')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Next topic →' })).toHaveAttribute('href', `/learn/topics/${T3}`);
+      // The refetch after completion (topic now completed) must not hide the card.
+      await waitFor(() =>
+        expect(api.calls.filter((call) => call.key === `GET /api/learn/topics/${T2}`).length).toBeGreaterThan(1),
+      );
+      expect(screen.getByText('Topic complete!')).toBeInTheDocument();
+      expect(screen.queryByTestId('location')).not.toBeInTheDocument();
+    });
+
+    it('Check what you learned links to the quiz', async () => {
+      renderPage({
+        ...topicRoute(topic({ lastSectionIndex: 2, hasQuiz: true })),
+        ...completeRoute({ status: 200, body: result() }),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+      const link = await screen.findByRole('link', { name: 'Check what you learned' });
+      expect(link).toHaveAttribute('href', `/learn/topics/${T2}/quiz`);
+      await userEvent.click(link);
+      expect(await screen.findByTestId('location')).toHaveTextContent(`/learn/topics/${T2}/quiz`);
+    });
+
+    it('offers Back to course when the topic with a quiz is the last one', async () => {
+      renderPage({
+        ...topicRoute(topic({ lastSectionIndex: 2, hasQuiz: true, nextTopicId: null })),
+        ...completeRoute({ status: 200, body: result() }),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+      expect(await screen.findByRole('link', { name: 'Back to course' })).toHaveAttribute(
+        'href',
+        `/learn/courses/${COURSE_ID}`,
+      );
+    });
+
+    it('completing the last topic with a quiz offers Continue to the celebration with the result', async () => {
+      renderPage({
+        ...topicRoute(topic({ lastSectionIndex: 2, hasQuiz: true, nextTopicId: null })),
+        ...completeRoute({ status: 200, body: result({ starsEarned: 4, courseCompleted: true, totalStars: 8 }) }),
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Mark as complete ✓' }));
+
+      expect(await screen.findByText('Topic complete!')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Check what you learned' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Continue →' }));
+
+      expect(await screen.findByRole('heading', { name: 'Course completed!' })).toBeInTheDocument();
+      expect(screen.getByText('Pasta basics')).toBeInTheDocument();
+      expect(screen.getByText('+4 ⭐')).toBeInTheDocument();
+      expect(screen.getByText('Total: 8 stars')).toBeInTheDocument();
+    });
+
+    it('a topic opened already completed with a quiz shows a Check what you learned link', async () => {
+      renderPage(topicRoute(topic({ completed: true, hasQuiz: true, lastSectionIndex: 2 })));
+      expect(await screen.findByRole('link', { name: 'Check what you learned' })).toHaveAttribute(
+        'href',
+        `/learn/topics/${T2}/quiz`,
+      );
+      expect(screen.getByRole('link', { name: 'Next topic →' })).toBeInTheDocument();
+      expect(screen.queryByText('Topic complete!')).not.toBeInTheDocument();
+    });
+
+    it('a completed topic without a quiz has no quiz link', async () => {
+      renderPage(topicRoute(topic({ completed: true, lastSectionIndex: 2 })));
+      await screen.findByRole('link', { name: 'Next topic →' });
+      expect(screen.queryByRole('link', { name: 'Check what you learned' })).not.toBeInTheDocument();
+    });
+  });
 });

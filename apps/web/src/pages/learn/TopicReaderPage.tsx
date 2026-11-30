@@ -1,4 +1,4 @@
-import type { LearnerTopicDto } from '@coursegen/shared';
+import type { CompletionResultDto, LearnerTopicDto } from '@coursegen/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -30,6 +30,9 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
     topic.completed ? total : Math.min(total, (topic.lastSectionIndex ?? 0) + 1),
   );
   const [error, setError] = useState<string | null>(null);
+  // Set after completing a topic that has a quiz; it wins over the "already completed" view
+  // so the refetch after completion does not replace the offer.
+  const [offer, setOffer] = useState<CompletionResultDto | null>(null);
 
   const courseQuery = useQuery({
     queryKey: qk.learnerCourse(topic.courseId),
@@ -48,6 +51,13 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
     mutationFn: () => completeTopic(topic.id),
     onSuccess: (result) => {
       void invalidateLearning(queryClient);
+      if (topic.hasQuiz) {
+        if (!result.courseCompleted) {
+          toast.show(result.starsEarned > 0 ? `+${result.starsEarned} ⭐ Topic done!` : 'Topic already completed');
+        }
+        setOffer(result);
+        return;
+      }
       if (result.courseCompleted) {
         navigate(`/learn/courses/${topic.courseId}/celebrate`, {
           state: { result, courseTitle: topic.courseTitle },
@@ -75,6 +85,8 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
   const previous = course?.topics.find((other) => other.position === topic.position - 1);
   const courseLink = `/learn/courses/${topic.courseId}`;
   const atEnd = visible >= total;
+  const quizLink = `/learn/topics/${topic.id}/quiz`;
+  const nextLink = topic.nextTopicId ? `/learn/topics/${topic.nextTopicId}` : courseLink;
 
   function finish() {
     if (completing.current) return;
@@ -126,16 +138,52 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
         </p>
       )}
 
+      {offer && (
+        <section className="card reader__offer" aria-labelledby="reader-offer-title">
+          <h2 id="reader-offer-title">Topic complete!</h2>
+          <p>Want to check what you understood? 5 quick questions, no pressure.</p>
+          <div className="reader__offer-actions">
+            <Link to={quizLink} className="btn">
+              Check what you learned
+            </Link>
+            {offer.courseCompleted ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  navigate(`/learn/courses/${topic.courseId}/celebrate`, {
+                    state: { result: offer, courseTitle: topic.courseTitle },
+                  })
+                }
+              >
+                Continue →
+              </button>
+            ) : (
+              <Link to={nextLink} className="btn btn-secondary">
+                {topic.nextTopicId ? 'Next topic →' : 'Back to course'}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
+
       <div className="reader__actions">
         {previous && (
           <Link to={`/learn/topics/${previous.id}`} className="btn btn-secondary">
             ← Previous topic
           </Link>
         )}
-        {topic.completed ? (
-          <Link to={topic.nextTopicId ? `/learn/topics/${topic.nextTopicId}` : courseLink} className="btn">
-            {topic.nextTopicId ? 'Next topic →' : 'Back to course'}
-          </Link>
+        {offer ? null : topic.completed ? (
+          <>
+            {topic.hasQuiz && (
+              <Link to={quizLink} className="btn btn-secondary">
+                Check what you learned
+              </Link>
+            )}
+            <Link to={nextLink} className="btn">
+              {topic.nextTopicId ? 'Next topic →' : 'Back to course'}
+            </Link>
+          </>
         ) : atEnd ? (
           <button
             key="complete"

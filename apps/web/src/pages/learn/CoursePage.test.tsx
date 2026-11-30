@@ -123,4 +123,35 @@ describe('CoursePage', () => {
     expect(await screen.findByText("This course isn't available.")).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the catalog' })).toHaveAttribute('href', '/learn');
   });
+
+  it('completed topics show the best quiz score or Quiz not taken', async () => {
+    renderPage({
+      status: 200,
+      body: course({
+        topics: [
+          topic({ id: T1, position: 1, title: 'Boiling water', completed: true, hasQuiz: true, quizBestScore: 4 }),
+          topic({ id: T2, position: 2, title: 'Making sauce', completed: true, hasQuiz: true }),
+          topic({ id: T3, position: 3, title: 'Plating' }),
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { name: 'Pasta basics' });
+    expect(screen.getByText('Quiz 4/5')).toBeInTheDocument();
+    expect(screen.getByText('Quiz not taken')).toBeInTheDocument();
+  });
+
+  it('topics without a quiz or not completed show no quiz pill', async () => {
+    renderPage({
+      status: 200,
+      body: course({
+        topics: [
+          topic({ id: T1, position: 1, title: 'Boiling water', completed: true }),
+          topic({ id: T2, position: 2, title: 'Making sauce', hasQuiz: true }),
+          topic({ id: T3, position: 3, title: 'Plating', locked: true, hasQuiz: true }),
+        ],
+      }),
+    });
+    await screen.findByRole('heading', { name: 'Pasta basics' });
+    expect(screen.queryByText(/^Quiz /)).not.toBeInTheDocument();
+  });
 });

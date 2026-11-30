@@ -1,4 +1,4 @@
-import type { LearnerCourseDto, LearnerTopicSummaryDto } from '@coursegen/shared';
+import { QUIZ_QUESTION_COUNT, type LearnerCourseDto, type LearnerTopicSummaryDto } from '@coursegen/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { getLearnerCourse } from '../../api/endpoints';
@@ -19,6 +19,11 @@ function TopicRow({ topic, highlighted }: { topic: LearnerTopicSummaryDto; highl
       <span className="course__topic-body">
         <span className="course__topic-title">{topic.title}</span>
         <span className="course__topic-summary">{topic.summary}</span>
+        {topic.completed && topic.hasQuiz && (
+          <span className="course__topic-quiz">
+            {topic.quizBestScore === null ? 'Quiz not taken' : `Quiz ${topic.quizBestScore}/${QUIZ_QUESTION_COUNT}`}
+          </span>
+        )}
         <ProgressBar percent={topic.completed ? 100 : topic.percent} label={`Progress in ${topic.title}`} />
       </span>
       {topic.completed && <span className="course__topic-done">Done</span>}
