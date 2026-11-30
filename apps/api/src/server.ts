@@ -11,6 +11,8 @@ import { createUserStore } from './db/users';
 import { loadEnv } from './env';
 import { createPgBossQueue } from './jobs/pgBossQueue';
 import { createTopicContentHandler } from './jobs/topicContentJob';
+import { createTopicQuizHandler } from './jobs/topicQuizJob';
+import { createQuizStore } from './quizzes/quizStore';
 import { createCatalogStore } from './learning/catalogStore';
 import { createProgressStore } from './learning/progressStore';
 import { createRewardStore } from './learning/rewardStore';
@@ -23,6 +25,7 @@ const pool = createPool(env.databaseUrl);
 const llm = createLlmProvider(env.ai);
 const courses = createCourseStore(pool);
 const topics = createTopicStore(pool);
+const quizzes = createQuizStore(pool);
 
 // The queue starts before the app exists, so its errors go to the console until the logger is ready.
 let logError: (error: Error) => void = (error) => console.error('pg-boss error', error);
@@ -40,6 +43,7 @@ const app = buildApp(
     rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
     topics,
     queue,
+    quizzes,
     catalog: createCatalogStore(pool),
     progress: createProgressStore(pool),
     rewards: createRewardStore(pool),
@@ -48,7 +52,13 @@ const app = buildApp(
 );
 logError = (error) => app.log.error({ err: error }, 'pg-boss error');
 
-await queue.startWorker(createTopicContentHandler({ topics, courses, llm, log: app.log }), { concurrency: 2 });
+await queue.startWorkers(
+  {
+    content: createTopicContentHandler({ topics, courses, quizzes, queue, llm, log: app.log }),
+    quiz: createTopicQuizHandler({ quizzes, courses, llm, log: app.log }),
+  },
+  { concurrency: 2 },
+);
 app.log.info(llm.available ? `AI provider: ${llm.name}` : 'AI disabled: no provider configured');
 app.log.info('Topic generation worker started');
 

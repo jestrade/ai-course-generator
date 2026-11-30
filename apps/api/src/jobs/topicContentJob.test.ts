@@ -5,7 +5,9 @@ import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
+import { createQuizStore } from '../quizzes/quizStore';
 import { createScriptedLlm } from '../test/scriptedLlm';
+import { createFakeQueue } from './fakeQueue';
 import { createTopicContentHandler, TOPICS_FAILED_MESSAGE } from './topicContentJob';
 
 const db = await withTestDb();
@@ -13,6 +15,7 @@ const users = createUserStore(db.pool);
 const categories = createCategoryStore(db.pool);
 const courses = createCourseStore(db.pool);
 const topics = createTopicStore(db.pool);
+const quizzes = createQuizStore(db.pool);
 
 beforeEach(() => db.reset());
 afterAll(() => db.close());
@@ -25,7 +28,8 @@ const content = (label: string) => ({
   ],
 });
 
-async function generatingCourse() {
+/** `withoutQuizzes` models a course from before quizzes existed: its topics have no quiz row. */
+async function generatingCourse({ withoutQuizzes = false } = {}) {
   const me = await users.upsertFromGoogle({ sub: 'c', email: 'c@x.com', emailVerified: true, name: 'C' }, new Set());
   const [category] = await categories.list();
   const courseId = await courses.createDraft({
@@ -38,14 +42,14 @@ async function generatingCourse() {
     assistantReply: 'Hi',
   });
   const topicIds = (await courses.startGeneration(courseId, new Date()))!;
-  // These tests cover lessons only: model a course without quiz rows until the quiz job exists.
-  await db.pool.query('delete from topic_quizzes where topic_id = any($1::uuid[])', [topicIds]);
+  if (withoutQuizzes) await db.pool.query('delete from topic_quizzes where topic_id = any($1::uuid[])', [topicIds]);
   const status = async () => (await courses.findForCreator(courseId, me.id))!.status;
   return { courseId, topicIds, status };
 }
 
 function handlerWith(llm = createScriptedLlm()) {
-  return { llm, handle: createTopicContentHandler({ topics, courses, llm }) };
+  const queue = createFakeQueue();
+  return { llm, queue, handle: createTopicContentHandler({ topics, courses, quizzes, queue, llm }) };
 }
 
 describe('topic content job', () => {
@@ -61,8 +65,8 @@ describe('topic content job', () => {
     expect(llm.prompts[0]).toContain('intermediate');
   });
 
-  it('marks the course ready when the last topic is done, and not before', async () => {
-    const { topicIds, status } = await generatingCourse();
+  it('marks a course without quizzes ready when the last topic is done, and not before', async () => {
+    const { topicIds, status } = await generatingCourse({ withoutQuizzes: true });
     const { llm, handle } = handlerWith();
     llm.reply(content('One'));
     llm.reply(content('Two'));
@@ -134,8 +138,8 @@ describe('topic content job', () => {
     expect(row.rows[0].error).toBe(TOPICS_FAILED_MESSAGE);
   });
 
-  it('completes the course exactly once when the last two topics finish in parallel', async () => {
-    const { topicIds, status } = await generatingCourse();
+  it('completes a course without quizzes exactly once when the last two topics finish in parallel', async () => {
+    const { topicIds, status } = await generatingCourse({ withoutQuizzes: true });
     const { llm, handle } = handlerWith();
     llm.reply(content('One'));
     await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
@@ -146,5 +150,54 @@ describe('topic content job', () => {
       handle({ topicId: topicIds[2]!, generation: 0, isLastAttempt: false }),
     ]);
     expect(await status()).toBe('ready');
+  });
+
+  it('enqueues the quiz job once the lesson is ready', async () => {
+    const { topicIds, status } = await generatingCourse();
+    const { llm, queue, handle } = handlerWith();
+    llm.reply(content('One'));
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    expect(queue.quizJobs).toEqual([{ topicId: topicIds[0], generation: 0 }]);
+    // The course waits for the quiz even when every lesson is ready.
+    llm.reply(content('Two'));
+    llm.reply(content('Three'));
+    await handle({ topicId: topicIds[1]!, generation: 0, isLastAttempt: false });
+    await handle({ topicId: topicIds[2]!, generation: 0, isLastAttempt: false });
+    expect(queue.quizJobs).toHaveLength(3);
+    expect(await status()).toBe('generating');
+  });
+
+  it('a lesson job retried after the lesson is ready enqueues no second quiz job', async () => {
+    const { topicIds } = await generatingCourse();
+    const { llm, queue, handle } = handlerWith();
+    llm.reply(content('One'));
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    expect(queue.quizJobs).toHaveLength(1);
+  });
+
+  it('a topic without a quiz row enqueues nothing', async () => {
+    const { topicIds } = await generatingCourse({ withoutQuizzes: true });
+    const { llm, queue, handle } = handlerWith();
+    llm.reply(content('One'));
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    expect(queue.quizJobs).toHaveLength(0);
+    expect((await topics.listForCourse((await db.pool.query('select course_id from topics where id = $1', [topicIds[0]])).rows[0].course_id))[0]?.status).toBe('ready');
+  });
+
+  it('when enqueueing the quiz fails the lesson stays ready, the quiz and course become failed', async () => {
+    const { courseId, topicIds, status } = await generatingCourse();
+    const { llm, queue, handle } = handlerWith();
+    llm.reply(content('One'));
+    queue.failNext(new Error('queue down'));
+
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+
+    expect((await topics.listForCourse(courseId))[0]?.status).toBe('ready');
+    const quiz = await db.pool.query('select status from topic_quizzes where topic_id = $1', [topicIds[0]]);
+    expect(quiz.rows[0].status).toBe('failed');
+    expect(await status()).toBe('failed');
+    const row = await db.pool.query('select error from courses where id = $1', [courseId]);
+    expect(row.rows[0].error).toBe(TOPICS_FAILED_MESSAGE);
   });
 });

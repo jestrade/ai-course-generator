@@ -6,6 +6,7 @@ import { createCategoryStore } from '../courses/categoryStore';
 import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
 import { createFakeQueue } from '../jobs/fakeQueue';
+import { createQuizStore } from '../quizzes/quizStore';
 import { createCatalogStore } from '../learning/catalogStore';
 import { createProgressStore } from '../learning/progressStore';
 import { createRewardStore } from '../learning/rewardStore';
@@ -29,6 +30,7 @@ export function createTestDeps(pool: Pool, overrides: Partial<AppDeps> = {}): Ap
     rateLimiter: createAiRateLimiter(pool, { perHour: env.aiRateLimitPerHour }),
     topics: createTopicStore(pool),
     queue: createFakeQueue(),
+    quizzes: createQuizStore(pool),
     catalog: createCatalogStore(pool),
     progress: createProgressStore(pool),
     rewards: createRewardStore(pool),

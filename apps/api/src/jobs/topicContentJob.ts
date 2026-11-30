@@ -3,6 +3,8 @@ import { buildTopicContentPrompt, topicContentSchema } from '../ai/prompts/topic
 import type { LlmProvider } from '../ai/provider';
 import type { CourseStore } from '../courses/courseStore';
 import type { TopicStore, TopicWithCourse } from '../courses/topicStore';
+import type { QuizStore } from '../quizzes/quizStore';
+import type { JobQueue } from './jobQueue';
 
 export const TOPICS_FAILED_MESSAGE = 'Some topics could not be generated. Please retry.';
 
@@ -22,10 +24,25 @@ export interface TopicContentJob {
 export function createTopicContentHandler(deps: {
   topics: TopicStore;
   courses: CourseStore;
+  quizzes: QuizStore;
+  queue: JobQueue;
   llm: LlmProvider;
   log?: Pick<FastifyBaseLogger, 'warn'>;
 }): (job: TopicContentJob) => Promise<void> {
-  const { topics, courses, llm } = deps;
+  const { topics, courses, quizzes, queue, llm } = deps;
+
+  /** Queues the topic's quiz job. If that fails, the quiz and the course fail; false means it failed. */
+  async function enqueueQuiz(topicId: string, courseId: string, generation: number): Promise<boolean> {
+    try {
+      await queue.enqueueTopicQuiz([topicId], generation);
+      return true;
+    } catch (error) {
+      deps.log?.warn({ err: error, topicId }, 'Could not enqueue the quiz job');
+      await quizzes.markFailed(topicId);
+      await courses.transition(courseId, ['generating'], 'failed', { error: TOPICS_FAILED_MESSAGE });
+      return false;
+    }
+  }
 
   return async ({ topicId, generation, isLastAttempt }) => {
     let found: TopicWithCourse | null = null;
@@ -53,6 +70,8 @@ export function createTopicContentHandler(deps: {
         topicContentSchema,
       );
       if (await topics.markReady(topicId, content.sections)) {
+        // Only the run that made the lesson ready gets here, so a retried lesson job never queues a second quiz.
+        if ((await quizzes.findForJob(topicId)) && !(await enqueueQuiz(topicId, course.id, generation))) return;
         await courses.completeIfAllTopicsReady(course.id);
       }
     } catch (error) {

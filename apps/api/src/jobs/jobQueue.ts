@@ -5,4 +5,6 @@ export interface JobQueue {
    * current run (its retry count); jobs left over from an earlier run are ignored.
    */
   enqueueTopicContent(topicIds: string[], generation: number): Promise<void>;
+  /** Queues one "generate this topic's quiz" job per id, once its lesson is ready. Same `generation` rule. */
+  enqueueTopicQuiz(topicIds: string[], generation: number): Promise<void>;
 }

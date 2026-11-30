@@ -1,8 +1,10 @@
 import { PgBoss } from 'pg-boss';
 import type { JobQueue } from './jobQueue';
 import type { TopicContentJob } from './topicContentJob';
+import type { TopicQuizJob } from './topicQuizJob';
 
 export const TOPIC_CONTENT_QUEUE = 'topic-content';
+export const TOPIC_QUIZ_QUEUE = 'topic-quiz';
 
 export interface PgBossQueueOptions {
   databaseUrl: string;
@@ -14,8 +16,11 @@ export interface PgBossQueueOptions {
 }
 
 export interface PgBossQueue extends JobQueue {
-  startWorker(
-    handler: (job: TopicContentJob) => Promise<void>,
+  startWorkers(
+    handlers: {
+      content: (job: TopicContentJob) => Promise<void>;
+      quiz: (job: TopicQuizJob) => Promise<void>;
+    },
     opts?: { pollingIntervalSeconds?: number; concurrency?: number },
   ): Promise<void>;
   stop(): Promise<void>;
@@ -28,12 +33,14 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
   boss.on('error', (error: Error) => options.onError?.(error));
   await boss.start();
 
-  if (!(await boss.getQueue(TOPIC_CONTENT_QUEUE))) {
-    await boss.createQueue(TOPIC_CONTENT_QUEUE, {
-      retryLimit: options.retryLimit ?? 3,
-      retryDelay: options.retryDelaySeconds ?? 10,
-      retryBackoff: true,
-    });
+  for (const queueName of [TOPIC_CONTENT_QUEUE, TOPIC_QUIZ_QUEUE]) {
+    if (!(await boss.getQueue(queueName))) {
+      await boss.createQueue(queueName, {
+        retryLimit: options.retryLimit ?? 3,
+        retryDelay: options.retryDelaySeconds ?? 10,
+        retryBackoff: true,
+      });
+    }
   }
 
   return {
@@ -41,24 +48,30 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
       for (const topicId of topicIds) await boss.send(TOPIC_CONTENT_QUEUE, { topicId, generation });
     },
 
-    async startWorker(handler, opts = {}) {
+    async enqueueTopicQuiz(topicIds, generation) {
+      for (const topicId of topicIds) await boss.send(TOPIC_QUIZ_QUEUE, { topicId, generation });
+    },
+
+    async startWorkers(handlers, opts = {}) {
+      const workerOptions = {
+        includeMetadata: true,
+        batchSize: 1,
+        pollingIntervalSeconds: opts.pollingIntervalSeconds ?? 2,
+        localConcurrency: opts.concurrency ?? 2,
+      } as const;
       // No explicit type arguments: they would stop TypeScript inferring `includeMetadata: true`.
-      await boss.work(
-        TOPIC_CONTENT_QUEUE,
-        {
-          includeMetadata: true,
-          batchSize: 1,
-          pollingIntervalSeconds: opts.pollingIntervalSeconds ?? 2,
-          localConcurrency: opts.concurrency ?? 2,
-        },
-        async (jobs) => {
+      for (const [queueName, handler] of [
+        [TOPIC_CONTENT_QUEUE, handlers.content],
+        [TOPIC_QUIZ_QUEUE, handlers.quiz],
+      ] as const) {
+        await boss.work(queueName, workerOptions, async (jobs) => {
           // batchSize 1: a throw fails (and retries) exactly this one job.
           for (const job of jobs) {
             const { topicId, generation } = job.data as { topicId: string; generation: number };
             await handler({ topicId, generation, isLastAttempt: job.retryCount >= job.retryLimit });
           }
-        },
-      );
+        });
+      }
     },
 
     stop: () => boss.stop({ graceful: true, timeout: 10_000 }),
