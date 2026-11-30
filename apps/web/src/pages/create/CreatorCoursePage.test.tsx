@@ -19,6 +19,7 @@ function topic(position: number, status: 'pending' | 'ready' | 'failed') {
     summary: `Summary ${position}`,
     status,
     sections: status === 'ready' ? [{ type: 'text' as const, text: `Body ${position}` }] : [],
+    quiz: null,
   };
 }
 

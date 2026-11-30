@@ -52,6 +52,8 @@ function summarize(topic: PublishedTopic, progress: TopicProgress | undefined, l
     percent: topicPercent(lastSectionIndex, topic.sections.length, completed),
     completed,
     locked,
+    hasQuiz: false,
+    quizBestScore: null,
   };
 }
 

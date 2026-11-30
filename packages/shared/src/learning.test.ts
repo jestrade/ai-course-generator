@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogQuerySchema, completionResultDtoSchema, progressInputSchema } from './index';
+import { catalogQuerySchema, completionResultDtoSchema, learnerTopicSummaryDtoSchema, progressInputSchema } from './index';
 
 describe('progressInputSchema', () => {
   it('accepts a non-negative integer index', () => {
@@ -40,5 +40,24 @@ describe('completionResultDtoSchema', () => {
       newBadges: [{ id: 'first-steps', name: 'First Steps', icon: '🌱', threshold: 1, earned: true }],
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('learnerTopicSummaryDtoSchema quiz fields', () => {
+  const base = {
+    id: '00000000-0000-4000-8000-000000000002',
+    position: 1,
+    title: 'T',
+    summary: 'S',
+    sectionCount: 3,
+    lastSectionIndex: null,
+    percent: 0,
+    completed: false,
+    locked: false,
+  };
+
+  it('accepts a topic with a quiz and a best score, and one without a quiz', () => {
+    expect(learnerTopicSummaryDtoSchema.safeParse({ ...base, hasQuiz: true, quizBestScore: 4 }).success).toBe(true);
+    expect(learnerTopicSummaryDtoSchema.safeParse({ ...base, hasQuiz: false, quizBestScore: null }).success).toBe(true);
   });
 });

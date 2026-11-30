@@ -26,17 +26,18 @@ const topicColumns = 't.id, t.position, t.title, t.summary, t.status, t.sections
 export function createTopicStore(pool: Pool): TopicStore {
   return {
     async listForCourse(courseId) {
-      const { rows } = await pool.query<TopicDto>(
+      const { rows } = await pool.query<Omit<TopicDto, 'quiz'>>(
         `select ${topicColumns} from topics t where t.course_id = $1 order by t.position`,
         [courseId],
       );
-      return rows;
+      // Placeholder until the quiz store lands: no topic reports a quiz yet.
+      return rows.map((row) => ({ ...row, quiz: null }));
     },
 
     async findWithCourse(topicId) {
       if (!isUuid(topicId)) return null;
       const { rows } = await pool.query<
-        TopicDto & {
+        Omit<TopicDto, 'quiz'> & {
           courseId: string;
           courseStatus: CourseStatus;
           generation: number;
@@ -67,6 +68,7 @@ export function createTopicStore(pool: Pool): TopicStore {
           summary: row.summary,
           status: row.status,
           sections: row.sections,
+          quiz: null,
         },
         course: {
           id: row.courseId,

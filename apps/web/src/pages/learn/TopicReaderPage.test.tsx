@@ -32,6 +32,8 @@ function topic(overrides: Partial<LearnerTopicDto> = {}): LearnerTopicDto {
     percent: 66,
     completed: false,
     locked: false,
+    hasQuiz: false,
+    quizBestScore: null,
     courseId: COURSE_ID,
     courseTitle: 'Pasta basics',
     sections: SECTIONS,
@@ -51,6 +53,8 @@ function summary(id: string, position: number, title: string) {
     percent: 0,
     completed: false,
     locked: false,
+    hasQuiz: false,
+    quizBestScore: null,
   };
 }
 

@@ -20,6 +20,8 @@ function topic(overrides: Partial<LearnerTopicSummaryDto> & { id: string; positi
     percent: 0,
     completed: false,
     locked: false,
+    hasQuiz: false,
+    quizBestScore: null,
     ...overrides,
   } satisfies LearnerTopicSummaryDto;
 }

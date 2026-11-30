@@ -4,6 +4,7 @@ import {
   courseDetailDtoSchema,
   createCourseInputSchema,
   sectionSchema,
+  topicDtoSchema,
   topicProposalSchema,
 } from './index';
 
@@ -86,5 +87,28 @@ describe('courseDetailDtoSchema', () => {
       error: null,
     });
     expect(result.success).toBe(true);
+  });
+});
+
+describe('topicDtoSchema quiz field', () => {
+  const base = {
+    id: '00000000-0000-4000-8000-000000000002',
+    position: 1,
+    title: 'T',
+    summary: 'S',
+    status: 'ready',
+    sections: [],
+  };
+  const question = {
+    kind: 'true_false',
+    prompt: 'Is it?',
+    options: ['True', 'False'],
+    correctIndex: 0,
+    explanation: 'Yes.',
+  };
+
+  it('accepts a topic without a quiz and one with a ready quiz', () => {
+    expect(topicDtoSchema.safeParse({ ...base, quiz: null }).success).toBe(true);
+    expect(topicDtoSchema.safeParse({ ...base, quiz: { status: 'ready', questions: [question] } }).success).toBe(true);
   });
 });

@@ -25,6 +25,7 @@ function topic(position: number, status: 'pending' | 'ready' | 'failed', text = 
             { type: 'key_idea' as const, text: `Idea ${position}` },
           ]
         : [],
+    quiz: null,
   };
 }
 

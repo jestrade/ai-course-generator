@@ -48,6 +48,8 @@ export const learnerTopicSummaryDtoSchema = z.object({
   percent,
   completed: z.boolean(),
   locked: z.boolean(),
+  hasQuiz: z.boolean(),
+  quizBestScore: z.number().int().nonnegative().nullable(),
 });
 export type LearnerTopicSummaryDto = z.infer<typeof learnerTopicSummaryDtoSchema>;
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { courseStatusSchema } from './courseStatus';
+import { creatorQuizDtoSchema } from './quizzes';
 
 export const levelSchema = z.enum(['beginner', 'intermediate', 'advanced']);
 export type Level = z.infer<typeof levelSchema>;
@@ -53,6 +54,7 @@ export const topicDtoSchema = z.object({
   summary: z.string(),
   status: topicStatusSchema,
   sections: z.array(sectionSchema),
+  quiz: creatorQuizDtoSchema.nullable(),
 });
 export type TopicDto = z.infer<typeof topicDtoSchema>;
 
