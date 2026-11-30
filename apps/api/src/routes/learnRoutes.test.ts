@@ -315,6 +315,7 @@ describe('quizzes', () => {
 
   it.each([
     ['4 answers', [0, 0, 0, 0]],
+    ['6 answers', [0, 0, 0, 0, 0, 0]],
     ['an index of 4 on a multiple choice', [0, 4, 0, 0, 0]],
     ['an index of 2 on a true/false', [2, 0, 0, 0, 0]],
     ['a negative index', [0, 0, 0, 0, -1]],

@@ -198,8 +198,9 @@ export function createLearningService(deps: {
 
     async submitQuiz(userId, topicId, answers) {
       const { questions } = await openQuiz(userId, topicId);
-      const inRange = answers.every((answer, index) => answer < questions[index]!.options.length);
-      if (answers.length !== questions.length || !inRange) throw new InvalidAnswersError();
+      // The length is checked first: the range check indexes questions by answer position.
+      if (answers.length !== questions.length) throw new InvalidAnswersError();
+      if (answers.some((answer, index) => answer >= questions[index]!.options.length)) throw new InvalidAnswersError();
       const graded = gradeAttempt(questions, answers);
       await attempts.insert({ userId, topicId, answers, score: graded.score, total: graded.total });
       const best = (await bestScoreOf(userId, topicId)) ?? graded.score;
