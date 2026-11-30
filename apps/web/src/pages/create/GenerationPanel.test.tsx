@@ -29,6 +29,29 @@ function topic(position: number, status: 'pending' | 'ready' | 'failed', text = 
   };
 }
 
+type Quiz = NonNullable<CourseDetailDto['topics'][number]['quiz']>;
+
+function quizQuestions(prefix = 'Q'): Quiz['questions'] {
+  const multiple = (n: number) => ({
+    kind: 'multiple_choice' as const,
+    prompt: `${prefix}${n} prompt`,
+    options: [`${prefix}${n} a`, `${prefix}${n} b`, `${prefix}${n} c`, `${prefix}${n} d`],
+    correctIndex: 2,
+    explanation: `${prefix}${n} because`,
+  });
+  return [
+    { kind: 'true_false', prompt: `${prefix}1 prompt`, options: ['True', 'False'], correctIndex: 1, explanation: `${prefix}1 because` },
+    multiple(2),
+    multiple(3),
+    multiple(4),
+    multiple(5),
+  ];
+}
+
+function withQuiz(base: ReturnType<typeof topic>, status: Quiz['status'], questions: Quiz['questions'] = []) {
+  return { ...base, quiz: { status, questions: status === 'ready' ? questions : [] } };
+}
+
 function detail(overrides: Partial<CourseDetailDto> = {}): CourseDetailDto {
   return {
     id: COURSE_ID,
@@ -85,17 +108,103 @@ afterEach(() => {
 });
 
 describe('GenerationPanel', () => {
-  it('marks each topic by status while generating', async () => {
+  it('shows lesson and quiz status per topic while generating', async () => {
     renderPage({
       [`GET ${URL_PATH}`]: {
         status: 200,
-        body: detail({ status: 'generating', topics: [topic(1, 'ready'), topic(2, 'failed'), topic(3, 'pending')] }),
+        body: detail({
+          status: 'generating',
+          topics: [
+            withQuiz(topic(1, 'ready'), 'ready', quizQuestions()),
+            withQuiz(topic(2, 'failed'), 'pending'),
+            withQuiz(topic(3, 'ready'), 'failed'),
+          ],
+        }),
       },
     });
     const items = await screen.findAllByRole('listitem');
-    expect(items[0]).toHaveTextContent('✅ Topic 1');
-    expect(items[1]).toHaveTextContent('⚠️ Topic 2');
-    expect(items[2]).toHaveTextContent('⏳ Topic 3');
+    expect(items[0]).toHaveTextContent('Topic 1');
+    expect(items[0]).toHaveTextContent('Lesson ready');
+    expect(items[0]).toHaveTextContent('Quiz ready');
+    expect(items[1]).toHaveTextContent('Lesson failed');
+    expect(items[1]).toHaveTextContent('Quiz pending');
+    expect(items[2]).toHaveTextContent('Lesson ready');
+    expect(items[2]).toHaveTextContent('Quiz failed');
+  });
+
+  it('counts lesson and quiz parts in the heading', async () => {
+    renderPage({
+      [`GET ${URL_PATH}`]: {
+        status: 200,
+        body: detail({
+          status: 'generating',
+          topics: [
+            withQuiz(topic(1, 'ready'), 'ready', quizQuestions()),
+            withQuiz(topic(2, 'ready'), 'pending'),
+            withQuiz(topic(3, 'pending'), 'pending'),
+          ],
+        }),
+      },
+    });
+    expect(await screen.findByRole('heading', { name: '⏳ Generating your course… 3 of 6 parts ready' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAccessibleName('3 of 6 parts ready');
+  });
+
+  it('a topic without a quiz row shows only its lesson and counts one part', async () => {
+    renderPage({
+      [`GET ${URL_PATH}`]: {
+        status: 200,
+        body: detail({
+          status: 'generating',
+          topics: [topic(1, 'ready'), withQuiz(topic(2, 'ready'), 'pending')],
+        }),
+      },
+    });
+    expect(await screen.findByRole('heading', { name: /2 of 3 parts ready/ })).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Lesson ready');
+    expect(items[0]).not.toHaveTextContent('Quiz');
+    expect(items[1]).toHaveTextContent('Quiz pending');
+  });
+
+  it('preview lists each quiz question with the correct option marked', async () => {
+    renderPage({
+      [`GET ${URL_PATH}`]: {
+        status: 200,
+        body: detail({
+          topics: [withQuiz(topic(1, 'ready'), 'ready', quizQuestions()), topic(2, 'ready'), topic(3, 'ready')],
+        }),
+      },
+    });
+    await userEvent.click(await screen.findByText('Topic 1'));
+    await userEvent.click(screen.getByText('Quiz · 5 questions'));
+    expect(screen.getByText('Q1 prompt')).toBeInTheDocument();
+    const correct = screen.getAllByText('✓ correct');
+    expect(correct).toHaveLength(5);
+    const q2 = screen.getByText('Q2 prompt').parentElement!;
+    const options = Array.from(q2.querySelectorAll('li'));
+    expect(options).toHaveLength(4);
+    expect(options[2]).toHaveTextContent('Q2 c');
+    expect(options[2]).toHaveTextContent('✓ correct');
+    expect(options[0]).not.toHaveTextContent('✓ correct');
+    expect(screen.getByText('Q2 because')).toBeInTheDocument();
+    expect(screen.getAllByText('Quiz · 5 questions')).toHaveLength(1);
+  });
+
+  it('renders quiz text literally', async () => {
+    const questions = quizQuestions();
+    questions[1] = { ...questions[1]!, prompt: '<img src=x onerror=alert(1)> **bold**', explanation: '<b>why</b>' };
+    renderPage({
+      [`GET ${URL_PATH}`]: {
+        status: 200,
+        body: detail({ topics: [withQuiz(topic(1, 'ready'), 'ready', questions)] }),
+      },
+    });
+    await userEvent.click(await screen.findByText('Topic 1'));
+    await userEvent.click(screen.getByText('Quiz · 5 questions'));
+    expect(screen.getByText('<img src=x onerror=alert(1)> **bold**')).toBeInTheDocument();
+    expect(screen.getByText('<b>why</b>')).toBeInTheDocument();
+    expect(document.querySelector('.gen__details img')).toBeNull();
   });
 
   it('shows the error and retries once with a double click', async () => {

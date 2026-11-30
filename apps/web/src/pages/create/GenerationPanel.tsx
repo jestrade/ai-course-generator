@@ -10,17 +10,61 @@ import './create.css';
 
 type Topic = CourseDetailDto['topics'][number];
 
-const TOPIC_ICON: Record<Topic['status'], string> = { ready: '✅', pending: '⏳', failed: '⚠️' };
+const PART_ICON: Record<Topic['status'], string> = { ready: '✅', pending: '⏳', failed: '⚠️' };
+
+function Part({ name, status }: { name: string; status: Topic['status'] }) {
+  return (
+    <span className="gen__part">
+      <span aria-hidden="true">{PART_ICON[status]}</span> {name} {status}
+    </span>
+  );
+}
 
 function TopicList({ topics }: { topics: Topic[] }) {
   return (
     <ul className="gen__topics">
       {topics.map((topic) => (
         <li key={topic.id} className="gen__topic">
-          <span aria-hidden="true">{TOPIC_ICON[topic.status]}</span> {topic.title}
+          <span className="gen__topic-title">{topic.title}</span>
+          <span className="gen__parts">
+            <Part name="Lesson" status={topic.status} />
+            {topic.quiz && <Part name="Quiz" status={topic.quiz.status} />}
+          </span>
         </li>
       ))}
     </ul>
+  );
+}
+
+function QuizPreview({ questions }: { questions: NonNullable<Topic['quiz']>['questions'] }) {
+  return (
+    <details className="gen__quiz">
+      <summary>Quiz · {questions.length} questions</summary>
+      <ol className="gen__questions">
+        {questions.map((question, index) => (
+          <li key={index} className="gen__question">
+            <p className="gen__prompt">{question.prompt}</p>
+            <ul className="gen__options">
+              {question.options.map((option, optionIndex) => {
+                const correct = optionIndex === question.correctIndex;
+                return (
+                  <li key={optionIndex} className={correct ? 'gen__option gen__option--correct' : 'gen__option'}>
+                    {option}
+                    {correct && (
+                      <>
+                        {' '}
+                        <strong className="gen__correct">✓ correct</strong>
+                        <span className="gen__explanation">{question.explanation}</span>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 
@@ -44,6 +88,9 @@ function Preview({ topics }: { topics: Topic[] }) {
               ),
             )}
           </div>
+          {topic.quiz?.status === 'ready' && topic.quiz.questions.length > 0 && (
+            <QuizPreview questions={topic.quiz.questions} />
+          )}
         </details>
       ))}
     </div>
@@ -87,8 +134,11 @@ export function GenerationPanel({ course }: { course: CourseDetailDto }) {
     start(unpublish);
   }
 
-  const readyCount = course.topics.filter((topic) => topic.status === 'ready').length;
-  const total = course.topics.length;
+  // Parts are lessons plus quizzes; a topic without a quiz row is one part.
+  const parts = course.topics.flatMap((topic) => (topic.quiz ? [topic.status, topic.quiz.status] : [topic.status]));
+  const readyCount = parts.filter((status) => status === 'ready').length;
+  const total = parts.length;
+  const progress = `${readyCount} of ${total} parts ready`;
 
   return (
     <section className="gen" aria-label="Course generation">
@@ -96,14 +146,10 @@ export function GenerationPanel({ course }: { course: CourseDetailDto }) {
 
       {course.status === 'generating' && (
         <>
-          <h2>⏳ Generating your course…</h2>
-          <ProgressBar
-            percent={total === 0 ? 0 : (readyCount / total) * 100}
-            label={`${readyCount} of ${total} topics ready`}
-          />
-          <p className="gen__count">
-            {readyCount} / {total} topics ready
-          </p>
+          <h2>
+            ⏳ Generating your course… <span>{progress}</span>
+          </h2>
+          <ProgressBar percent={total === 0 ? 0 : (readyCount / total) * 100} label={progress} />
           <TopicList topics={course.topics} />
         </>
       )}

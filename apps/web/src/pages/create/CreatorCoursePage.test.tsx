@@ -80,7 +80,7 @@ describe('CreatorCoursePage polling', () => {
       }),
     });
     expect(await screen.findByText('⏳ Generating your course…')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '2 of 3 topics ready' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '2 of 3 parts ready' })).toBeInTheDocument();
     expect(gets(calls)).toHaveLength(1);
     await act(() => vi.advanceTimersByTimeAsync(2100));
     expect(gets(calls)).toHaveLength(2);

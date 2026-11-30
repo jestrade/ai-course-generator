@@ -156,7 +156,7 @@ describe('ChatPanel', () => {
       [`POST ${URL_PATH}/confirm`]: { status: 202, body: detail({ status: 'generating' }) },
     });
     await userEvent.dblClick(await screen.findByRole('button', { name: /Confirm & generate full course/ }));
-    expect(await screen.findByRole('heading', { name: '⏳ Generating your course…' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /⏳ Generating your course…/ })).toBeInTheDocument();
     expect(posts(calls, 'confirm')).toHaveLength(1);
   });
 

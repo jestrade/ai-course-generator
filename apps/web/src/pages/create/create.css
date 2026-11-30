@@ -256,7 +256,61 @@
 }
 
 .gen__topic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
   overflow-wrap: anywhere;
+}
+
+.gen__topic-title {
+  font-weight: 700;
+}
+
+.gen__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-muted);
+}
+
+.gen__quiz {
+  margin-top: 12px;
+}
+
+.gen__quiz summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.gen__questions,
+.gen__options {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.gen__options {
+  list-style: none;
+  padding-left: 0;
+  gap: 6px;
+}
+
+.gen__prompt {
+  margin: 0;
+  font-weight: 700;
+}
+
+.gen__correct {
+  white-space: nowrap;
+}
+
+.gen__explanation {
+  display: block;
+  color: var(--text-muted);
 }
 
 .gen__preview {
