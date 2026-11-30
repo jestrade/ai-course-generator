@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { describeAtViewports } from './checks';
+import { describeAtViewports, expectNoOverflow } from './checks';
 import {
   COURSE_ID,
   TOPIC_2,
@@ -65,6 +65,15 @@ describeAtViewports(
     test('results keep long question, option and explanation text inside the page', async ({ page }) => {
       await page.goto(QUIZ_URL);
       await expect(page.getByRole('heading', { level: 1 })).toContainText(longQuestions[0]!.prompt.slice(0, 40));
+      await expectNoOverflow(page);
+      // Question 2 is multiple choice with a 120-char unbroken option: measure while it is on screen.
+      await page.locator('.quiz__option').first().click();
+      await page.getByRole('button', { name: 'Next question →' }).click();
+      await expect(page.getByText('Question 2 of 5')).toBeVisible();
+      await expect(page.locator('.quiz__option').first()).toContainText('A'.repeat(120));
+      await page.locator('.quiz__option').first().click();
+      await expectNoOverflow(page);
+      await page.getByRole('button', { name: 'Back' }).click();
       await answerAll(page, 5);
       await expect(page.getByRole('heading', { level: 1, name: /You got \d of 5 right/ })).toBeVisible();
       await expect(page.locator('.quiz__explanation')).toHaveCount(5);
