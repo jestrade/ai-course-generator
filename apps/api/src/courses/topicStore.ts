@@ -26,12 +26,16 @@ const topicColumns = 't.id, t.position, t.title, t.summary, t.status, t.sections
 export function createTopicStore(pool: Pool): TopicStore {
   return {
     async listForCourse(courseId) {
-      const { rows } = await pool.query<Omit<TopicDto, 'quiz'>>(
-        `select ${topicColumns} from topics t where t.course_id = $1 order by t.position`,
+      const { rows } = await pool.query<Omit<TopicDto, 'quiz'> & { quiz: TopicDto['quiz'] }>(
+        `select ${topicColumns},
+                case when q.topic_id is null then null
+                     else json_build_object('status', q.status, 'questions', q.questions) end as quiz
+         from topics t
+         left join topic_quizzes q on q.topic_id = t.id
+         where t.course_id = $1 order by t.position`,
         [courseId],
       );
-      // Placeholder until the quiz store lands: no topic reports a quiz yet.
-      return rows.map((row) => ({ ...row, quiz: null }));
+      return rows;
     },
 
     async findWithCourse(topicId) {

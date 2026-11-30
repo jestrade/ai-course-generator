@@ -68,6 +68,8 @@ async function generatingCourse() {
     assistantReply: 'Hi',
   });
   const topicIds = (await courses.startGeneration(courseId, new Date()))!;
+  // These tests cover lessons only: model a course without quiz rows until the quiz job exists.
+  await db.pool.query('delete from topic_quizzes where topic_id = any($1::uuid[])', [topicIds]);
   return { topicIds, status: async () => (await courses.findForCreator(courseId, me.id))!.status };
 }
 

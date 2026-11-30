@@ -1,9 +1,10 @@
-import type { CourseStatus, Level, Section } from '@coursegen/shared';
+import type { CourseStatus, Level, QuizQuestion, Section } from '@coursegen/shared';
 import { createCategoryStore } from '../courses/categoryStore';
 import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
 import type { Pool } from '../db/pool';
 import { createUserStore } from '../db/users';
+import { createQuizStore } from '../quizzes/quizStore';
 
 export interface CourseFixture {
   courseId: string;
@@ -30,12 +31,15 @@ export async function createCourseFixture(
     sectionsPerTopic?: number;
     status?: CourseStatus;
     publishedAt?: Date;
+    /** Gives every topic a ready quiz with these questions; otherwise the topics have no quiz row. */
+    withQuizzes?: QuizQuestion[];
   } = {},
 ): Promise<CourseFixture> {
   const users = createUserStore(pool);
   const categories = createCategoryStore(pool);
   const courses = createCourseStore(pool);
   const topics = createTopicStore(pool);
+  const quizzes = createQuizStore(pool);
   const status = opts.status ?? 'published';
 
   const sub = opts.creatorSub ?? 'fixture-creator';
@@ -64,6 +68,12 @@ export async function createCourseFixture(
   }
 
   for (const topicId of topicIds) await topics.markReady(topicId, sectionsOf(opts.sectionsPerTopic ?? 3));
+  if (opts.withQuizzes) {
+    for (const topicId of topicIds) await quizzes.markReady(topicId, opts.withQuizzes);
+  } else {
+    // startGeneration made pending quizzes; most fixtures model a course without any.
+    await pool.query('delete from topic_quizzes where topic_id = any($1::uuid[])', [topicIds]);
+  }
   await courses.completeIfAllTopicsReady(courseId);
   if (status === 'ready') return { ...base, topicIds };
 

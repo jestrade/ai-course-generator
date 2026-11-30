@@ -160,3 +160,21 @@ describe('topic store', () => {
     expect(await topics.findWithCourse('00000000-0000-4000-8000-000000000000')).toBeNull();
   });
 });
+
+describe('topic store quiz', () => {
+  it('listForCourse returns quiz null without a row and status+questions with one', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    await db.pool.query('delete from topic_quizzes where topic_id = $1', [topicIds[0]]);
+    const quiz = [
+      { kind: 'true_false' as const, prompt: 'Is it?', options: ['True', 'False'], correctIndex: 0, explanation: 'Yes.' },
+    ];
+    await db.pool.query(`update topic_quizzes set status = 'ready', questions = $2 where topic_id = $1`, [
+      topicIds[1],
+      JSON.stringify(quiz),
+    ]);
+    const list = await topics.listForCourse(courseId);
+    expect(list[0]!.quiz).toBeNull();
+    expect(list[1]!.quiz).toEqual({ status: 'ready', questions: quiz });
+    expect(list[2]!.quiz).toEqual({ status: 'pending', questions: [] });
+  });
+});

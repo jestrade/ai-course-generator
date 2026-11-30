@@ -80,11 +80,11 @@ export interface CourseStore {
    * is in flight, or it has fewer than 3 draft topics.
    */
   startGeneration(courseId: string, now: Date): Promise<string[] | null>;
-  /** generating -> ready, only once every topic of the course is ready. */
+  /** generating -> ready, only once every topic and every quiz row of the course is ready. */
   completeIfAllTopicsReady(courseId: string): Promise<boolean>;
   /**
-   * Fails `generating` courses with no progress (run start or any topic change) for `stallMs`:
-   * their pending topics become failed so the creator can retry. Returns how many it failed.
+   * Fails `generating` courses with no progress (run start or any topic or quiz change) for `stallMs`:
+   * their pending topics and quizzes become failed so the creator can retry. Returns how many it failed.
    */
   failStalledGenerations(now: Date, stallMs: number): Promise<number>;
 }
@@ -233,6 +233,7 @@ export function createCourseStore(pool: Pool): CourseStore {
           );
           ids.push(inserted.rows[0]!.id);
         }
+        await client.query('insert into topic_quizzes (topic_id) select unnest($1::uuid[])', [ids]);
         return ids;
       });
     },
@@ -241,7 +242,11 @@ export function createCourseStore(pool: Pool): CourseStore {
       const { rowCount } = await pool.query(
         `update courses set status = 'ready'
          where id = $1 and status = 'generating'
-           and not exists (select 1 from topics t where t.course_id = $1 and t.status <> 'ready')`,
+           and not exists (select 1 from topics t where t.course_id = $1 and t.status <> 'ready')
+           and not exists (
+             select 1 from topic_quizzes q join topics t on t.id = q.topic_id
+             where t.course_id = $1 and q.status <> 'ready'
+           )`,
         [courseId],
       );
       return rowCount === 1;
@@ -254,7 +259,8 @@ export function createCourseStore(pool: Pool): CourseStore {
            where c.status = 'generating'
              and greatest(
                    coalesce(c.generation_started_at, c.created_at),
-                   (select max(t.updated_at) from topics t where t.course_id = c.id)
+                   (select max(t.updated_at) from topics t where t.course_id = c.id),
+                   (select max(q.updated_at) from topic_quizzes q join topics t on t.id = q.topic_id where t.course_id = c.id)
                  ) < $1
            returning c.id`,
           [new Date(now.getTime() - stallMs), STALLED_MESSAGE],
@@ -263,6 +269,11 @@ export function createCourseStore(pool: Pool): CourseStore {
         await client.query(
           `update topics set status = 'failed', updated_at = clock_timestamp()
            where course_id = any($1::uuid[]) and status = 'pending'`,
+          [rows.map((row) => row.id)],
+        );
+        await client.query(
+          `update topic_quizzes set status = 'failed', updated_at = clock_timestamp()
+           where status = 'pending' and topic_id in (select id from topics where course_id = any($1::uuid[]))`,
           [rows.map((row) => row.id)],
         );
         return rows.length;

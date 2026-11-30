@@ -1,14 +1,18 @@
-import type { TopicProposal } from '@coursegen/shared';
+import type { QuizQuestion, TopicProposal } from '@coursegen/shared';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
 import { createCategoryStore } from './categoryStore';
+import { createQuizStore } from '../quizzes/quizStore';
 import { createCourseStore } from './courseStore';
+import { createTopicStore } from './topicStore';
 
 const db = await withTestDb();
 const users = createUserStore(db.pool);
 const categories = createCategoryStore(db.pool);
 const courses = createCourseStore(db.pool);
+const topicStore = createTopicStore(db.pool);
+const quizStore = createQuizStore(db.pool);
 
 beforeEach(() => db.reset());
 afterAll(() => db.close());
@@ -209,5 +213,67 @@ describe('transition', () => {
     const me = await creator();
     const id = await draftFor(me.id);
     await expect(courses.transition(id, ['ready'], 'draft')).rejects.toThrow(/ready -> draft/);
+  });
+});
+
+describe('course readiness with quizzes', () => {
+  const HOUR = 60 * 60 * 1000;
+  const sections = [{ type: 'text' as const, text: 'Paragraph' }];
+  const quiz: QuizQuestion[] = [
+    { kind: 'true_false', prompt: 'Is it?', options: ['True', 'False'], correctIndex: 0, explanation: 'Yes.' },
+  ];
+
+  async function generating() {
+    const me = await creator('quiz');
+    const courseId = await draftFor(me.id);
+    const topicIds = (await courses.startGeneration(courseId, new Date()))!;
+    return { courseId, topicIds, creatorId: me.id };
+  }
+
+  async function lessonsReady(topicIds: string[]) {
+    for (const id of topicIds) await topicStore.markReady(id, sections);
+  }
+
+  it('a course with all lessons ready but a pending quiz stays generating', async () => {
+    const { courseId, topicIds, creatorId } = await generating();
+    await lessonsReady(topicIds);
+    await quizStore.markReady(topicIds[0]!, quiz);
+    expect(await courses.completeIfAllTopicsReady(courseId)).toBe(false);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('generating');
+  });
+
+  it('a course becomes ready when lessons and quizzes are ready', async () => {
+    const { courseId, topicIds, creatorId } = await generating();
+    await lessonsReady(topicIds);
+    for (const id of topicIds) await quizStore.markReady(id, quiz);
+    expect(await courses.completeIfAllTopicsReady(courseId)).toBe(true);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('ready');
+  });
+
+  it('a course whose topics have no quiz rows becomes ready on lessons alone', async () => {
+    const { courseId, topicIds, creatorId } = await generating();
+    await db.pool.query('delete from topic_quizzes');
+    await lessonsReady(topicIds);
+    expect(await courses.completeIfAllTopicsReady(courseId)).toBe(true);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('ready');
+  });
+
+  it('a recent quiz update keeps a run from being swept as stalled', async () => {
+    const { courseId, topicIds, creatorId } = await generating();
+    await lessonsReady(topicIds);
+    await db.pool.query(`update topics set updated_at = now() - interval '3 hours'`);
+    await db.pool.query(`update courses set generation_started_at = now() - interval '3 hours'`);
+    await quizStore.markReady(topicIds[0]!, quiz);
+    expect(await courses.failStalledGenerations(new Date(), HOUR)).toBe(0);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('generating');
+  });
+
+  it('a stalled run fails its pending quizzes', async () => {
+    const { courseId, topicIds, creatorId } = await generating();
+    await quizStore.markReady(topicIds[0]!, quiz);
+    expect(await courses.failStalledGenerations(new Date(Date.now() + HOUR + 60_000), HOUR)).toBe(1);
+    expect((await courses.findForCreator(courseId, creatorId))?.status).toBe('failed');
+    const { rows } = await db.pool.query('select status from topic_quizzes order by topic_id');
+    expect(rows.map((r) => r.status).sort()).toEqual(['failed', 'failed', 'ready']);
   });
 });
