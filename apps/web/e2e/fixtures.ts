@@ -60,6 +60,8 @@ const topicSummary = (id: string, position: number, over: Record<string, unknown
   percent: 0,
   completed: false,
   locked: false,
+  hasQuiz: false,
+  quizBestScore: null,
   ...over,
 });
 
@@ -151,7 +153,15 @@ export const draftDetail = detail(creatorCourse(1, 'draft', { title: LONG_TITLE 
   ],
 });
 
-const readyTopic = (n: number, status: 'ready' | 'pending' | 'failed') => ({
+export const quizQuestions = [
+  { kind: 'true_false', prompt: 'Plants release oxygen during photosynthesis.', options: ['True', 'False'], correctIndex: 0, explanation: 'Splitting water releases oxygen.' },
+  { kind: 'multiple_choice', prompt: 'Which pigment captures light?', options: ['Chlorophyll', 'Keratin', 'Melanin', 'Insulin'], correctIndex: 0, explanation: 'Chlorophyll absorbs light energy.' },
+  { kind: 'true_false', prompt: 'Photosynthesis happens in the roots.', options: ['True', 'False'], correctIndex: 1, explanation: 'It happens in the chloroplasts of leaves.' },
+  { kind: 'multiple_choice', prompt: 'What does the Calvin cycle produce?', options: ['Sugar', 'Salt', 'Wax', 'Rubber'], correctIndex: 0, explanation: 'Carbon dioxide becomes sugar.' },
+  { kind: 'multiple_choice', prompt: 'Where is chlorophyll found?', options: ['Chloroplasts', 'Nuclei', 'Ribosomes', 'Vacuoles'], correctIndex: 0, explanation: 'Chloroplasts hold the chlorophyll.' },
+];
+
+const readyTopic = (n: number, status: 'ready' | 'pending' | 'failed', quiz: 'ready' | 'pending' | 'failed' | null = 'ready') => ({
   id: uuid(500 + n),
   position: n,
   title: outline[n - 1]!.title,
@@ -164,14 +174,55 @@ const readyTopic = (n: number, status: 'ready' | 'pending' | 'failed') => ({
           { type: 'key_idea', text: 'A key idea worth remembering.' },
         ]
       : [],
+  quiz: quiz && { status: quiz, questions: quiz === 'ready' ? quizQuestions : [] },
 });
 
 export const generatingDetail = detail(creatorCourse(2, 'generating'), {
-  topics: [readyTopic(1, 'ready'), readyTopic(2, 'ready'), readyTopic(3, 'pending')],
+  topics: [readyTopic(1, 'ready'), readyTopic(2, 'ready', 'pending'), readyTopic(3, 'pending', 'pending')],
 });
 export const readyDetail = detail(creatorCourse(3, 'ready', { title: LONG_TITLE }), {
   topics: [readyTopic(1, 'ready'), readyTopic(2, 'ready'), readyTopic(3, 'ready')],
 });
+
+const SENTENCE = 'a very long sentence that keeps going and going so it has to wrap on a phone ';
+const longQuestion = (kind: 'true_false' | 'multiple_choice') => ({
+  kind,
+  prompt: `Q: ${SENTENCE.repeat(4)}`.slice(0, 300),
+  options: kind === 'true_false' ? ['True', 'False'] : ['A'.repeat(120), `B ${SENTENCE.repeat(2)}`.slice(0, 120), 'C'.repeat(120), 'D option'],
+  correctIndex: 1,
+  explanation: `E: ${SENTENCE.repeat(4)}`.slice(0, 200),
+});
+export const longQuestions = [longQuestion('true_false'), ...[1, 2, 3, 4].map(() => longQuestion('multiple_choice'))];
+
+const learnerQuestions = (questions: { kind: string; prompt: string; options: string[] }[]) =>
+  questions.map(({ kind, prompt, options }) => ({ kind, prompt, options }));
+
+const quizDto = (questions: typeof quizQuestions) => ({
+  topicId: TOPIC_2,
+  courseId: COURSE_ID,
+  courseTitle: catalog[0]!.title,
+  topicTitle: learnerTopic.title,
+  nextTopicId: TOPIC_3,
+  questions: learnerQuestions(questions),
+  bestScore: null,
+  total: 5,
+});
+export const learnerQuiz = quizDto(quizQuestions);
+export const longLearnerQuiz = quizDto(longQuestions);
+
+const quizResult = (questions: typeof quizQuestions, answers: number[]) => ({
+  score: answers.filter((answer, i) => answer === questions[i]!.correctIndex).length,
+  total: 5,
+  bestScore: 3,
+  results: questions.map((question, i) => ({
+    yourAnswer: answers[i]!,
+    correctIndex: question.correctIndex,
+    correct: answers[i] === question.correctIndex,
+    explanation: question.explanation,
+  })),
+});
+/** The first option picked for every question: some right, some wrong. */
+export const quizResultFor = (questions: typeof quizQuestions) => quizResult(questions, questions.map(() => 0));
 
 export interface MockOptions {
   role?: 'student' | 'creator' | 'admin';

@@ -26,10 +26,23 @@ describeAtViewports('creator screens', () => {
     await expect(page.getByRole('button', { name: /Confirm & generate/ })).toBeEnabled();
   });
 
-  test('generation panel shows 2 of 3 topics', async ({ page }) => {
+  test('generation panel shows lesson and quiz parts', async ({ page }) => {
     await page.goto(`/create/courses/${generatingDetail.id}`);
     await expect(page.getByRole('heading', { name: /Generating your course/ })).toBeVisible();
-    await expect(page.getByText('2 / 3 topics ready')).toBeVisible();
+    await expect(page.getByText('3 of 6 parts ready').first()).toBeVisible();
+    await expect(page.getByText('Lesson ready')).toHaveCount(2);
+    await expect(page.getByText('Quiz ready')).toHaveCount(1);
+    await expect(page.getByText('Quiz pending')).toHaveCount(2);
+  });
+
+  test('preview shows a quiz with the correct option marked', async ({ page }) => {
+    await page.goto(`/create/courses/${readyDetail.id}`);
+    const topic = page.locator('.gen__details', { hasText: 'Light reactions' });
+    await topic.getByText('Light reactions').click();
+    await topic.getByText('Quiz · 5 questions').click();
+    await expect(topic.getByText('Which pigment captures light?')).toBeVisible();
+    await expect(topic.getByText('✓ correct')).toHaveCount(5);
+    await expect(topic.locator('.gen__option--correct').nth(1)).toContainText('Chlorophyll');
   });
 
   test('ready preview offers Publish', async ({ page }) => {
