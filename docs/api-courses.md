@@ -12,7 +12,7 @@ All routes need a signed-in session (`sid` cookie). Course routes need the `crea
 | `GET /api/courses/:id` | owner | `CourseDetailDto` |
 | `POST /api/courses/:id/messages` `{ content }` | owner | `200 CourseDetailDto`. The AI updates the title and topics. |
 | `POST /api/courses/:id/confirm` | owner | `202`. Generation starts. |
-| `POST /api/courses/:id/retry` | owner | `202`. The failed topics are generated again. |
+| `POST /api/courses/:id/retry` | owner | `202`. The failed topics are generated again, and so are the quizzes that are not ready (see below). |
 | `POST /api/courses/:id/publish` | owner | `200`. The course is visible in the catalog. |
 | `POST /api/courses/:id/unpublish` | owner | `200`. The course is back to `ready`. |
 
@@ -37,6 +37,10 @@ draft --confirm--> generating --all topics ready--> ready --publish--> published
 ## Following progress
 
 The creator screen polls `GET /api/courses/:id` while `status` is `generating`. Each topic in `topics` goes from `pending` to `ready` (with its `sections`) or to `failed`.
+
+Each topic also carries `quiz`: `null` when the topic has no quiz (older courses), otherwise `{ status: "pending" | "ready" | "failed", questions }`. The creator sees the questions with `correctIndex` and `explanation` once the quiz is `ready`; `questions` is empty before that.
+
+**Retry and quizzes:** a retry puts every failed quiz back to `pending`. A quiz whose lesson is already ready gets its own job right away (the lesson is not generated again); a quiz whose lesson is being regenerated is enqueued when that lesson lands. If the quiz jobs cannot be enqueued, the course fails with "Could not start generation. Please retry.". If no lesson and no quiz needs work, the course becomes `ready`.
 
 ## Errors
 

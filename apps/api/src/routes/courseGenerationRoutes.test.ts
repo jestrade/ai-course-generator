@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp, type AppDeps } from '../app';
 import { withTestDb } from '../db/testDb';
 import { createFakeQueue } from '../jobs/fakeQueue';
+import { createCourseFixture } from '../test/publishedCourse';
 import { createScriptedLlm } from '../test/scriptedLlm';
 import { createTestDeps, signInAs } from '../test/testDeps';
 
@@ -19,6 +20,10 @@ const outline = {
   title: 'Intro to UX',
   topics: [1, 2, 3].map((n) => ({ title: `Topic ${n}`, summary: `About ${n}` })),
 };
+const quizQuestions = [
+  { kind: 'true_false' as const, prompt: 'Is it?', options: ['True', 'False'], correctIndex: 0, explanation: 'Yes.' },
+  { kind: 'multiple_choice' as const, prompt: 'Which?', options: ['A', 'B', 'C', 'D'], correctIndex: 2, explanation: 'C.' },
+];
 const sections = [1, 2, 3].map((n) => ({ type: 'text' as const, text: `Paragraph ${n}` }));
 
 async function draftCourse() {
@@ -110,6 +115,68 @@ describe('POST /api/courses/:id/retry', () => {
     expect(queue.jobs.map((job) => job.generation)).toEqual([1, 1]);
   });
 
+  it('retry re-enqueues a failed quiz whose lesson is ready, without regenerating the lesson', async () => {
+    const { post, deps, id, queue } = await draftCourse();
+    const topics = (await post('confirm')).json().topics as { id: string }[];
+    for (const topic of topics) await deps.topics.markReady(topic.id, sections);
+    for (const topic of [topics[0]!, topics[2]!]) await deps.quizzes.markReady(topic.id, quizQuestions);
+    await deps.quizzes.markFailed(topics[1]!.id);
+    await deps.courses.transition(id, ['generating'], 'failed', { error: 'Some topics failed' });
+    queue.enqueued.length = 0;
+    queue.jobs.length = 0;
+    queue.quizJobs.length = 0;
+
+    const res = await post('retry');
+    expect(res.statusCode).toBe(202);
+    expect(res.json().status).toBe('generating');
+    expect(queue.jobs).toEqual([]);
+    expect(queue.quizJobs).toEqual([{ topicId: topics[1]!.id, generation: 1 }]);
+  });
+
+  it('retry re-enqueues a quiz left pending when another topic failed the run', async () => {
+    const { post, deps, id, queue } = await draftCourse();
+    const topics = (await post('confirm')).json().topics as { id: string }[];
+    await deps.topics.markReady(topics[0]!.id, sections);
+    await failGeneration(deps, id, [topics[1]!.id]);
+    queue.enqueued.length = 0;
+    queue.jobs.length = 0;
+    queue.quizJobs.length = 0;
+
+    await post('retry');
+    expect(queue.quizJobs).toEqual([{ topicId: topics[0]!.id, generation: 1 }]);
+  });
+
+  it('retry of a failed lesson resets its quiz to pending but enqueues only the lesson', async () => {
+    const { post, deps, id, queue } = await draftCourse();
+    const topics = (await post('confirm')).json().topics as { id: string }[];
+    for (const topic of topics.slice(0, 2)) await deps.topics.markReady(topic.id, sections);
+    for (const topic of topics.slice(0, 2)) await deps.quizzes.markReady(topic.id, quizQuestions);
+    await deps.topics.markFailed(topics[2]!.id);
+    await db.pool.query("update topic_quizzes set status = 'failed' where topic_id = $1", [topics[2]!.id]);
+    await deps.courses.transition(id, ['generating'], 'failed', { error: 'Some topics failed' });
+    queue.enqueued.length = 0;
+    queue.jobs.length = 0;
+    queue.quizJobs.length = 0;
+
+    await post('retry');
+    expect(queue.enqueued).toEqual([topics[2]!.id]);
+    expect(queue.quizJobs).toEqual([]);
+    const { rows } = await db.pool.query('select status from topic_quizzes where topic_id = $1', [topics[2]!.id]);
+    expect(rows[0].status).toBe('pending');
+  });
+
+  it('fails the course when the quiz jobs cannot be enqueued', async () => {
+    const { post, deps, id, queue } = await draftCourse();
+    const topics = (await post('confirm')).json().topics as { id: string }[];
+    for (const topic of topics) await deps.topics.markReady(topic.id, sections);
+    await deps.quizzes.markFailed(topics[0]!.id);
+    await deps.courses.transition(id, ['generating'], 'failed', { error: 'Some topics failed' });
+    queue.failNext(new Error('queue down'));
+
+    const res = await post('retry');
+    expect(res.json()).toMatchObject({ status: 'failed', error: 'Could not start generation. Please retry.' });
+  });
+
   it('recovers a course whose confirm could not enqueue', async () => {
     const { post, queue } = await draftCourse();
     queue.failNext(new Error('queue down'));
@@ -177,5 +244,30 @@ describe('ownership', () => {
     const res = await post(action, other.cookies);
     expect(res.statusCode).toBe(404);
     expect(queue.enqueued).toEqual([]);
+  });
+});
+
+describe('GET /api/courses/:id quizzes', () => {
+  const questions = quizQuestions;
+  const get = async (withQuizzes?: typeof questions) => {
+    const { courseId } = await createCourseFixture(db.pool, { status: 'ready', creatorSub: 'creator', withQuizzes });
+    const deps = createTestDeps(db.pool, { llm: createScriptedLlm(), queue: createFakeQueue() });
+    const app = buildApp(deps);
+    apps.push(app);
+    const me = await signInAs(deps, 'creator');
+    return app.inject({ method: 'GET', url: `/api/courses/${courseId}`, cookies: me.cookies });
+  };
+
+  it('creator detail includes each topic\'s quiz with correct answers once ready', async () => {
+    const res = await get(questions);
+    expect(res.statusCode).toBe(200);
+    for (const topic of res.json().topics) {
+      expect(topic.quiz).toEqual({ status: 'ready', questions });
+    }
+  });
+
+  it('creator detail shows quiz null for a topic without a quiz row', async () => {
+    const res = await get();
+    expect(res.json().topics.every((t: { quiz: unknown }) => t.quiz === null)).toBe(true);
   });
 });

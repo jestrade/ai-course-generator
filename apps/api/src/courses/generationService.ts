@@ -9,6 +9,7 @@ import {
   RetryLimitReachedError,
   UpdateInProgressError,
 } from './errors';
+import type { QuizStore } from '../quizzes/quizStore';
 import type { TopicStore } from './topicStore';
 
 export const START_FAILED_MESSAGE = 'Could not start generation. Please retry.';
@@ -25,11 +26,12 @@ export interface GenerationService {
 export function createGenerationService(deps: {
   courses: CourseStore;
   topics: TopicStore;
+  quizzes: QuizStore;
   queue: JobQueue;
   now?: () => Date;
   log?: Pick<FastifyBaseLogger, 'error'>;
 }): GenerationService {
-  const { courses, topics, queue } = deps;
+  const { courses, topics, quizzes, queue } = deps;
   const now = deps.now ?? (() => new Date());
 
   const load = async (creatorId: string, courseId: string) => {
@@ -38,14 +40,18 @@ export function createGenerationService(deps: {
     return course;
   };
 
-  /** Enqueues after the status change committed; if that fails, the course becomes retryable. */
-  const enqueueOrFail = async (courseId: string, topicIds: string[], generation: number) => {
-    if (topicIds.length === 0) {
-      await courses.transition(courseId, ['generating'], 'ready');
+  /**
+   * Enqueues after the status change committed; if that fails, the course becomes retryable.
+   * With nothing to enqueue the course completes (or stays generating if a quiz still waits for its lesson).
+   */
+  const enqueueOrFail = async (courseId: string, topicIds: string[], generation: number, quizTopicIds: string[] = []) => {
+    if (topicIds.length === 0 && quizTopicIds.length === 0) {
+      await courses.completeIfAllTopicsReady(courseId);
       return;
     }
     try {
-      await queue.enqueueTopicContent(topicIds, generation);
+      if (topicIds.length > 0) await queue.enqueueTopicContent(topicIds, generation);
+      if (quizTopicIds.length > 0) await queue.enqueueTopicQuiz(quizTopicIds, generation);
     } catch (error) {
       deps.log?.error({ err: error, courseId }, 'Could not enqueue topic generation');
       await courses.transition(courseId, ['generating'], 'failed', { error: START_FAILED_MESSAGE });
@@ -81,7 +87,8 @@ export function createGenerationService(deps: {
       if (!moved) throw new InvalidTransitionError();
       // The new run's number; jobs still queued from the previous run will see a mismatch and stop.
       const generation = course.retryCount + 1;
-      await enqueueOrFail(courseId, await topics.resetForRetry(courseId), generation);
+      const topicIds = await topics.resetForRetry(courseId);
+      await enqueueOrFail(courseId, topicIds, generation, await quizzes.resetForRetry(courseId));
       return load(creatorId, courseId);
     },
 
