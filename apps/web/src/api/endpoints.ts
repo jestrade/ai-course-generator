@@ -6,8 +6,10 @@ import {
   courseSummaryDtoSchema,
   catalogCourseDtoSchema,
   learnerCourseDtoSchema,
+  learnerQuizDtoSchema,
   learnerTopicDtoSchema,
   learnerTopicSummaryDtoSchema,
+  quizResultDtoSchema,
   rewardsDtoSchema,
   type CatalogQuery,
   type CreateCourseInput,
@@ -42,6 +44,10 @@ export const saveProgress = (id: string, lastSectionIndex: number) =>
   });
 export const completeTopic = (id: string) =>
   apiFetch(`/api/learn/topics/${id}/complete`, completionResultDtoSchema, post());
+export const getLearnerQuiz = (id: string) =>
+  apiFetch(`/api/learn/topics/${id}/quiz`, learnerQuizDtoSchema);
+export const submitQuizAttempt = (id: string, answers: number[]) =>
+  apiFetch(`/api/learn/topics/${id}/quiz/attempts`, quizResultDtoSchema, post({ answers }));
 export const getRewards = () => apiFetch('/api/me/rewards', rewardsDtoSchema);
 
 export const getCreatorCourses = () =>

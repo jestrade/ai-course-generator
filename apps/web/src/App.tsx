@@ -12,6 +12,7 @@ import { AchievementsPage } from './pages/learn/AchievementsPage';
 import { CatalogPage } from './pages/learn/CatalogPage';
 import { CelebrationPage } from './pages/learn/CelebrationPage';
 import { CoursePage } from './pages/learn/CoursePage';
+import { QuizPage } from './pages/learn/QuizPage';
 import { TopicReaderPage } from './pages/learn/TopicReaderPage';
 import { ProfilePage } from './pages/ProfilePage';
 
@@ -57,6 +58,7 @@ export function App() {
         <Route path="/learn/courses/:id" element={<CoursePage />} />
         <Route path="/learn/courses/:id/celebrate" element={<CelebrationPage />} />
         <Route path="/learn/topics/:id" element={<TopicReaderPage />} />
+        <Route path="/learn/topics/:id/quiz" element={<QuizPage />} />
         <Route path="/learn/achievements" element={<AchievementsPage />} />
         <Route element={<RequireAuth roles={['creator']}><Outlet /></RequireAuth>}>
           <Route path="/create" element={<CreatorDashboardPage />} />

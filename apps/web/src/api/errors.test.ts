@@ -17,6 +17,8 @@ describe('messageFor', () => {
     ['NO_TOPICS', 'An outline needs at least 3 topics.'],
     ['NOT_A_DRAFT', 'This course is no longer a draft.'],
     ['FORBIDDEN', "You don't have access to this."],
+    ['QUIZ_NOT_AVAILABLE', 'This topic has no quiz.'],
+    ['TOPIC_NOT_COMPLETED', 'Finish the topic first, then check what you learned.'],
   ])('maps %s', (code, text) => {
     expect(messageFor(new ApiError(409, code))).toBe(text);
   });

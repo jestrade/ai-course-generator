@@ -10,6 +10,7 @@ export const qk = {
   catalog: (filter: CatalogQuery) => [...LEARN_KEY, 'catalog', filter] as const,
   learnerCourse: (id: string) => [...LEARN_KEY, 'course', id] as const,
   learnerTopic: (id: string) => [...LEARN_KEY, 'topic', id] as const,
+  learnerQuiz: (id: string) => [...LEARN_KEY, 'quiz', id] as const,
   rewards: ['rewards'] as const,
   creatorCourses: ['creator', 'courses'] as const,
   creatorCourse: (id: string) => ['creator', 'course', id] as const,
