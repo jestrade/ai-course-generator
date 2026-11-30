@@ -71,7 +71,9 @@ export function createTopicContentHandler(deps: {
       );
       if (await topics.markReady(topicId, content.sections)) {
         // Only the run that made the lesson ready gets here, so a retried lesson job never queues a second quiz.
-        if ((await quizzes.findForJob(topicId)) && !(await enqueueQuiz(topicId, course.id, generation))) return;
+        // The quiz belongs to the course's current run, which a retry may have advanced while this job ran.
+        const quiz = await quizzes.findForJob(topicId);
+        if (quiz && !(await enqueueQuiz(topicId, course.id, quiz.generation))) return;
         await courses.completeIfAllTopicsReady(course.id);
       }
     } catch (error) {

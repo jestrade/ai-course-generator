@@ -1,6 +1,6 @@
 import type { LearnerQuizDto, QuizResultDto } from '@coursegen/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -121,21 +121,96 @@ describe('QuizPage', () => {
     expect(screen.getByRole('link', { name: 'Next topic →' })).toHaveAttribute('href', `/learn/topics/${T3}`);
   });
 
-  it('double clicking See my score sends one attempt', async () => {
+  describe('double submit', () => {
+    /** Holds the attempt POST open until `release`, so the results cannot replace the button first. */
+    function holdPost(api: ReturnType<typeof renderPage>) {
+      const original = api.fetchMock.getMockImplementation()!;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let sent = 0;
+      api.fetchMock.mockImplementation(async (input, init) => {
+        if (init?.method === 'POST') {
+          sent += 1;
+          await gate;
+        }
+        return original(input, init);
+      });
+      return { release, sent: () => sent };
+    }
+
+    async function reachLastQuestion(u: ReturnType<typeof user>) {
+      await screen.findByText('Question 1 of 5');
+      for (let i = 0; i < 4; i++) {
+        await u.click(screen.getAllByRole('button', { pressed: false })[0]!);
+        await u.click(screen.getByRole('button', { name: 'Next question →' }));
+      }
+      await u.click(screen.getAllByRole('button', { pressed: false })[0]!);
+    }
+
+    it('two clicks while the first attempt is pending send one attempt', async () => {
+      const u = user();
+      const api = renderPage({
+        [QUIZ_URL]: { status: 200, body: quiz() },
+        [POST_URL]: { status: 200, body: resultBody() },
+      });
+      const post = holdPost(api);
+      await reachLastQuestion(u);
+      const button = screen.getByRole('button', { name: 'See my score' });
+      await u.click(button);
+      await u.click(button);
+      expect(post.sent()).toBe(1);
+      post.release();
+      await screen.findByRole('heading', { name: 'You got 4 of 5 right' });
+      expect(post.sent()).toBe(1);
+    });
+
+    it('two clicks in the same tick send one attempt', async () => {
+      const u = user();
+      const api = renderPage({
+        [QUIZ_URL]: { status: 200, body: quiz() },
+        [POST_URL]: { status: 200, body: resultBody() },
+      });
+      const post = holdPost(api);
+      await reachLastQuestion(u);
+      const button = screen.getByRole('button', { name: 'See my score' });
+      await act(async () => {
+        fireEvent.click(button);
+        fireEvent.click(button);
+      });
+      expect(post.sent()).toBe(1);
+      post.release();
+      await screen.findByRole('heading', { name: 'You got 4 of 5 right' });
+    });
+
+    it('pressing Enter twice on the focused button sends one attempt', async () => {
+      const u = user();
+      const api = renderPage({
+        [QUIZ_URL]: { status: 200, body: quiz() },
+        [POST_URL]: { status: 200, body: resultBody() },
+      });
+      const post = holdPost(api);
+      await reachLastQuestion(u);
+      screen.getByRole('button', { name: 'See my score' }).focus();
+      await u.keyboard('{Enter}{Enter}');
+      expect(post.sent()).toBe(1);
+      post.release();
+      await screen.findByRole('heading', { name: 'You got 4 of 5 right' });
+    });
+  });
+
+  it('keeps the results when the background quiz refetch after submitting fails', async () => {
     const u = user();
-    const api = renderPage({
-      [QUIZ_URL]: { status: 200, body: quiz() },
+    let quizGets = 0;
+    renderPage({
+      [QUIZ_URL]: () => (++quizGets === 1 ? { status: 200, body: quiz() } : { status: 500 }),
       [POST_URL]: { status: 200, body: resultBody() },
     });
     await screen.findByText('Question 1 of 5');
-    for (let i = 0; i < 4; i++) {
-      await u.click(screen.getAllByRole('button', { pressed: false })[0]!);
-      await u.click(screen.getByRole('button', { name: 'Next question →' }));
-    }
-    await u.click(screen.getAllByRole('button', { pressed: false })[0]!);
-    await u.dblClick(screen.getByRole('button', { name: 'See my score' }));
+    await answerAll(u);
     await screen.findByRole('heading', { name: 'You got 4 of 5 right' });
-    expect(api.calls.filter((c) => c.key === POST_URL)).toHaveLength(1);
+    await waitFor(() => expect(quizGets).toBeGreaterThan(1));
+    expect(screen.getByRole('heading', { name: 'You got 4 of 5 right' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('a missed question shows the correct answer and the explanation', async () => {

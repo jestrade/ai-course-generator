@@ -525,7 +525,7 @@
 }
 
 .quiz__verdict--right {
-  background: var(--confirm);
+  background: var(--confirm-dark);
   color: var(--surface);
   border-color: var(--confirm-dark);
 }

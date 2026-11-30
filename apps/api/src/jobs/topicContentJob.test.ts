@@ -9,6 +9,7 @@ import { createQuizStore } from '../quizzes/quizStore';
 import { createScriptedLlm } from '../test/scriptedLlm';
 import { createFakeQueue } from './fakeQueue';
 import { createTopicContentHandler, TOPICS_FAILED_MESSAGE } from './topicContentJob';
+import { createTopicQuizHandler } from './topicQuizJob';
 
 const db = await withTestDb();
 const users = createUserStore(db.pool);
@@ -174,6 +175,44 @@ describe('topic content job', () => {
     await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
     await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
     expect(queue.quizJobs).toHaveLength(1);
+  });
+
+  it('a stale lesson job that lands after a retry enqueues the quiz with the current generation', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    const { llm, queue, handle } = handlerWith();
+    llm.reply(content('One'), 50);
+
+    const running = handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    // While the run-0 lesson call is in flight, the course fails and the creator retries (run 1).
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await courses.transition(courseId, ['generating'], 'failed');
+    await courses.transition(courseId, ['failed'], 'generating', { incrementRetry: true });
+    await running;
+
+    expect(queue.quizJobs).toEqual([{ topicId: topicIds[0], generation: 1 }]);
+    // The quiz job of that generation writes the quiz.
+    const quizLlm = createScriptedLlm();
+    quizLlm.reply({
+      questions: [
+        ...[1, 2, 3].map((n) => ({
+          kind: 'multiple_choice',
+          prompt: `Question ${n}?`,
+          options: ['A', 'B', 'C', 'D'],
+          correctIndex: 1,
+          explanation: 'Because B.',
+        })),
+        ...[4, 5].map((n) => ({
+          kind: 'true_false',
+          prompt: `Statement ${n}.`,
+          options: ['True', 'False'],
+          correctIndex: 0,
+          explanation: 'It is true.',
+        })),
+      ],
+    });
+    await createTopicQuizHandler({ quizzes, courses, llm: quizLlm })({ ...queue.quizJobs[0]!, isLastAttempt: false });
+    const quiz = await db.pool.query('select status from topic_quizzes where topic_id = $1', [topicIds[0]]);
+    expect(quiz.rows[0].status).toBe('ready');
   });
 
   it('a topic without a quiz row enqueues nothing', async () => {

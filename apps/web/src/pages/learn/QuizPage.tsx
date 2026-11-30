@@ -171,7 +171,8 @@ export function QuizPage() {
   const [attempt, setAttempt] = useState(0);
   const [retrying, setRetrying] = useState(false);
 
-  if (query.isError) {
+  // A failed background refetch keeps the data (and the results of a stored attempt) on screen.
+  if (query.isError && !query.data) {
     const notCompleted = query.error instanceof ApiError && query.error.code === 'TOPIC_NOT_COMPLETED';
     return (
       <div className="page quiz">

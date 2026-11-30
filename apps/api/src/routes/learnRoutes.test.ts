@@ -293,6 +293,23 @@ describe('quizzes', () => {
     expect(await stored()).toBe(0);
   });
 
+  it('POST attempts on a topic not completed answers 403 TOPIC_NOT_COMPLETED and stores nothing', async () => {
+    const { first, attempt, stored } = await quizSetup();
+    const res = await attempt(first, perfect);
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({ code: 'TOPIC_NOT_COMPLETED' });
+    expect(await stored()).toBe(0);
+  });
+
+  it('POST attempts on a completed topic without a quiz answers 404 QUIZ_NOT_AVAILABLE and stores nothing', async () => {
+    const { first, finish, attempt, stored } = await quizSetup({ withQuizzes: undefined });
+    await finish(first);
+    const res = await attempt(first, perfect);
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ code: 'QUIZ_NOT_AVAILABLE' });
+    expect(await stored()).toBe(0);
+  });
+
   it('POST attempts grades on the server and stores the attempt', async () => {
     const { first, finish, attempt, stored } = await quizSetup();
     await finish(first);
