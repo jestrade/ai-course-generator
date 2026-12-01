@@ -3,10 +3,12 @@ import {
   chatMessageInputSchema,
   courseDetailDtoSchema,
   createCourseInputSchema,
+  partEnds,
   sectionSchema,
   topicDtoSchema,
   topicProposalSchema,
 } from './index';
+import type { Section } from './index';
 
 const CATEGORY_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -134,5 +136,28 @@ describe('content model', () => {
     expect(createCourseInputSchema.parse(base).language).toBe('en');
     expect(createCourseInputSchema.parse({ ...base, language: 'es' }).language).toBe('es');
     expect(createCourseInputSchema.safeParse({ ...base, language: 'fr' }).success).toBe(false);
+  });
+});
+
+describe('partEnds', () => {
+  const T: Section = { type: 'text', text: 'Text' };
+  const K: Section = { type: 'key_idea', text: 'Idea' };
+  const H: Section = { type: 'heading', text: 'Heading' };
+  const C: Section = { type: 'code', language: 'ts', code: 'let x = 1;' };
+
+  it('ends a part before each heading', () => {
+    expect(partEnds([H, T, K, H, T, C])).toEqual([2, 5]);
+  });
+
+  it('makes the sections before the first heading a part of their own', () => {
+    expect(partEnds([T, H, T])).toEqual([0, 2]);
+  });
+
+  it('makes every section a part when there are no headings', () => {
+    expect(partEnds([T, K, T])).toEqual([0, 1, 2]);
+  });
+
+  it('has no parts for an empty lesson', () => {
+    expect(partEnds([])).toEqual([]);
   });
 });

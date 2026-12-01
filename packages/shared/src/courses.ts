@@ -22,6 +22,27 @@ export type Section = z.infer<typeof sectionSchema>;
 
 export const MAX_LESSON_SECTIONS = 80;
 
+/**
+ * The index of the last section of each lesson part. A part starts at each `heading`;
+ * sections before the first heading form their own part, and a lesson without headings
+ * (written before parts existed) has one part per section.
+ */
+export function partEnds(sections: Section[]): number[] {
+  if (!sections.some((section) => section.type === 'heading')) return sections.map((_, index) => index);
+  const ends: number[] = [];
+  sections.forEach((section, index) => {
+    if (section.type === 'heading' && index > 0) ends.push(index - 1);
+  });
+  if (sections.length > 0) ends.push(sections.length - 1);
+  return ends;
+}
+
+/** The position in `ends` of the part that holds section `index`; past the end, the last part. */
+export function partIndexOf(ends: number[], index: number): number {
+  const found = ends.findIndex((end) => end >= index);
+  return found === -1 ? ends.length - 1 : found;
+}
+
 export const contentLanguageSchema = z.enum(['en', 'es']);
 export type ContentLanguage = z.infer<typeof contentLanguageSchema>;
 

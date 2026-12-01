@@ -1,6 +1,6 @@
-import type { CompletionResultDto, LearnerTopicDto } from '@coursegen/shared';
+import { partEnds, partIndexOf, type CompletionResultDto, type LearnerTopicDto } from '@coursegen/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { completeTopic, getLearnerCourse, getLearnerTopic, getRewards, saveProgress } from '../../api/endpoints';
 import { messageFor } from '../../api/errors';
@@ -15,9 +15,14 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const total = topic.sections.length;
-  const [visible, setVisible] = useState(() =>
-    topic.completed ? total : Math.min(total, (topic.lastSectionIndex ?? 0) + 1),
-  );
+  // Continue reveals one lesson part at a time; a lesson without headings has one part per section.
+  const ends = useMemo(() => partEnds(topic.sections), [topic.sections]);
+  const [visible, setVisible] = useState(() => {
+    if (topic.completed) return total;
+    if (ends.length === 0) return 0;
+    const part = topic.lastSectionIndex === null ? 0 : partIndexOf(ends, topic.lastSectionIndex);
+    return ends[part]! + 1;
+  });
   const [error, setError] = useState<string | null>(null);
   // Set after completing a topic that has a quiz; it wins over the "already completed" view
   // so the refetch after completion does not replace the offer.
@@ -67,8 +72,8 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
   useEffect(() => {
     if (markedStarted.current || topic.completed || topic.lastSectionIndex !== null) return;
     markedStarted.current = true;
-    progress.mutate(0);
-  }, [topic.completed, topic.lastSectionIndex, progress]);
+    progress.mutate(ends[0] ?? 0);
+  }, [topic.completed, topic.lastSectionIndex, progress, ends]);
 
   const course = courseQuery.data;
   const previous = course?.topics.find((other) => other.position === topic.position - 1);
@@ -85,10 +90,12 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
 
   function showNext() {
     setError(null);
-    const revealed = visible;
-    // A failed save hides the section again so Continue can send the save once more.
-    progress.mutate(revealed, { onError: () => setVisible(revealed) });
-    setVisible(revealed + 1);
+    const shown = visible;
+    // The first part ending at or after the first hidden section is the next part.
+    const nextEnd = ends[partIndexOf(ends, shown)]!;
+    // A failed save hides the part again so Continue can send the save once more.
+    progress.mutate(nextEnd, { onError: () => setVisible(shown) });
+    setVisible(nextEnd + 1);
   }
 
   return (

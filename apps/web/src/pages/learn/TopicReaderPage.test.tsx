@@ -379,4 +379,87 @@ describe('TopicReaderPage', () => {
       expect(screen.queryByRole('link', { name: 'Check what you learned' })).not.toBeInTheDocument();
     });
   });
+  describe('lesson parts', () => {
+    const PARTS: LearnerTopicDto['sections'] = [
+      { type: 'heading', text: 'Why sauce matters' },
+      { type: 'text', text: 'Sauce intro' },
+      { type: 'key_idea', text: 'Taste as you go' },
+      { type: 'heading', text: 'Making the base' },
+      { type: 'text', text: 'Base paragraph' },
+      { type: 'code', language: 'text', code: 'simmer(10)' },
+    ];
+    const partsTopic = (overrides: Partial<LearnerTopicDto> = {}) =>
+      topic({ sections: PARTS, sectionCount: 6, lastSectionIndex: null, percent: 0, ...overrides });
+    const putBodies = (api: ReturnType<typeof renderPage>) =>
+      api.calls
+        .filter((call) => call.key === `PUT /api/learn/topics/${T2}/progress`)
+        .map((call) => JSON.parse(String(call.init?.body)) as unknown);
+
+    it('opens on the first part, saves its end, then reveals and saves the next part on Continue', async () => {
+      const api = renderPage({
+        ...topicRoute(partsTopic()),
+        [`PUT /api/learn/topics/${T2}/progress`]: { status: 200, body: summary(T2, 2, 'Making sauce') },
+      });
+      expect(await screen.findByRole('heading', { name: 'Why sauce matters' })).toBeInTheDocument();
+      expect(screen.getByText('Sauce intro')).toBeInTheDocument();
+      expect(screen.getByText('Taste as you go')).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Making the base' })).not.toBeInTheDocument();
+      await waitFor(() => expect(putBodies(api)).toEqual([{ lastSectionIndex: 2 }]));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByRole('heading', { name: 'Making the base' })).toBeInTheDocument();
+      expect(screen.getByText('Base paragraph')).toBeInTheDocument();
+      expect(screen.getByText('simmer(10)')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeInTheDocument();
+      await waitFor(() => expect(putBodies(api)).toEqual([{ lastSectionIndex: 2 }, { lastSectionIndex: 5 }]));
+    });
+
+    it('shows through the end of the part that holds the saved section', async () => {
+      renderPage(topicRoute(partsTopic({ lastSectionIndex: 3 })));
+      expect(await screen.findByText('simmer(10)')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeInTheDocument();
+    });
+
+    it('a failed save hides the new part again', async () => {
+      let puts = 0;
+      renderPage({
+        ...topicRoute(partsTopic({ lastSectionIndex: 2 })),
+        [`PUT /api/learn/topics/${T2}/progress`]: () => {
+          puts += 1;
+          return puts === 1
+            ? { status: 500, body: { code: 'BOOM' } }
+            : { status: 200, body: summary(T2, 2, 'Making sauce') };
+        },
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.queryByText('Base paragraph')).not.toBeInTheDocument();
+      expect(screen.getByText('Taste as you go')).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByText('Base paragraph')).toBeInTheDocument();
+    });
+
+    it('a lesson without headings still reveals one section per Continue', async () => {
+      const api = renderPage({
+        ...topicRoute(topic({ lastSectionIndex: null, percent: 0 })),
+        [`PUT /api/learn/topics/${T2}/progress`]: { status: 200, body: summary(T2, 2, 'Making sauce') },
+      });
+      expect(await screen.findByText('First paragraph')).toBeInTheDocument();
+      expect(screen.queryByText('Salt the water')).not.toBeInTheDocument();
+      await waitFor(() => expect(putBodies(api)).toHaveLength(1));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByText('Salt the water')).toBeInTheDocument();
+      expect(screen.queryByText('Last paragraph')).not.toBeInTheDocument();
+      await waitFor(() => expect(putBodies(api)).toHaveLength(2));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      expect(await screen.findByText('Last paragraph')).toBeInTheDocument();
+      await waitFor(() =>
+        expect(putBodies(api)).toEqual([{ lastSectionIndex: 0 }, { lastSectionIndex: 1 }, { lastSectionIndex: 2 }]),
+      );
+      expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeInTheDocument();
+    });
+  });
 });

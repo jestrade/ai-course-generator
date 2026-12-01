@@ -63,7 +63,7 @@ function summarize(
     summary: topic.summary,
     sectionCount: topic.sections.length,
     lastSectionIndex,
-    percent: topicPercent(lastSectionIndex, topic.sections.length, completed),
+    percent: topicPercent(lastSectionIndex, topic.sections, completed),
     completed,
     locked,
     hasQuiz: topic.hasQuiz,

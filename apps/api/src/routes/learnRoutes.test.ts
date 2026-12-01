@@ -129,6 +129,23 @@ describe('progress', () => {
     expect((await progress(fixture.topicIds[0]!, 0)).json()).toMatchObject({ lastSectionIndex: 1, percent: 66 });
   });
 
+  it('reports percent by lesson parts when the lesson has headings', async () => {
+    const { get, progress, fixture } = await setup();
+    const sections = [
+      { type: 'heading', text: 'Part one' },
+      { type: 'text', text: 'One' },
+      { type: 'key_idea', text: 'Idea' },
+      { type: 'heading', text: 'Part two' },
+      { type: 'text', text: 'Two' },
+      { type: 'code', language: 'ts', code: 'let x = 1;' },
+    ];
+    await db.pool.query('update topics set sections = $2 where id = $1', [fixture.topicIds[0], JSON.stringify(sections)]);
+    expect((await progress(fixture.topicIds[0]!, 0)).json()).toMatchObject({ lastSectionIndex: 0, percent: 50 });
+    const course = (await get(`/api/learn/courses/${fixture.courseId}`)).json();
+    expect(course.topics[0]).toMatchObject({ sectionCount: 6, lastSectionIndex: 0, percent: 50 });
+    expect((await progress(fixture.topicIds[0]!, 3)).json()).toMatchObject({ lastSectionIndex: 3, percent: 100 });
+  });
+
   it('refuses completion before the last section is reached', async () => {
     const { progress, complete, fixture } = await setup();
     await progress(fixture.topicIds[0]!, 1);

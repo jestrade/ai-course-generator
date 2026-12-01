@@ -8,6 +8,13 @@ import {
   STARS_PER_TOPIC,
   topicPercent,
 } from './index';
+import type { Section } from './index';
+
+const T: Section = { type: 'text', text: 'Text' };
+const K: Section = { type: 'key_idea', text: 'Idea' };
+const H: Section = { type: 'heading', text: 'Heading' };
+const C: Section = { type: 'code', language: 'ts', code: 'let x = 1;' };
+const FOUR = [T, T, T, T];
 
 const earnedNames = (completed: number) => badgesFor(completed).filter((b) => b.earned).map((b) => b.name);
 
@@ -46,12 +53,24 @@ describe('reward rules', () => {
     expect(newlyEarnedBadges(0, 1)[0]?.earned).toBe(true);
   });
 
-  it('computes topic progress from the furthest section reached', () => {
-    expect(topicPercent(null, 4, false)).toBe(0);
-    expect(topicPercent(1, 4, false)).toBe(50);
-    expect(topicPercent(3, 4, false)).toBe(100);
-    expect(topicPercent(0, 3, false)).toBe(33);
-    expect(topicPercent(null, 4, true)).toBe(100);
-    expect(topicPercent(0, 4, true)).toBe(100);
+  it('computes topic progress from the furthest section reached when a lesson has no headings', () => {
+    expect(topicPercent(null, FOUR, false)).toBe(0);
+    expect(topicPercent(1, FOUR, false)).toBe(50);
+    expect(topicPercent(3, FOUR, false)).toBe(100);
+    expect(topicPercent(0, [T, K, T], false)).toBe(33);
+    expect(topicPercent(1, [T, K, T], false)).toBe(66);
+    expect(topicPercent(null, FOUR, true)).toBe(100);
+    expect(topicPercent(0, FOUR, true)).toBe(100);
+    expect(topicPercent(null, [], false)).toBe(0);
+  });
+
+  it('computes topic progress as parts revealed over parts when a lesson has headings', () => {
+    const lesson = [H, T, K, H, T, C];
+    expect(topicPercent(null, lesson, false)).toBe(0);
+    expect(topicPercent(0, lesson, false)).toBe(50);
+    expect(topicPercent(2, lesson, false)).toBe(50);
+    expect(topicPercent(3, lesson, false)).toBe(100);
+    expect(topicPercent(5, lesson, false)).toBe(100);
+    expect(topicPercent(0, lesson, true)).toBe(100);
   });
 });

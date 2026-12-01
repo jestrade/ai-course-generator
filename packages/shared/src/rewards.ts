@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { partEnds, partIndexOf, type Section } from './courses';
 
 export const STARS_PER_TOPIC = 1;
 /** Extra stars when the completed topic finishes the whole course. */
@@ -36,9 +37,13 @@ export function newlyEarnedBadges(before: number, after: number): BadgeDto[] {
   }));
 }
 
-/** Percent of a topic read: furthest section reached over the total, or 100 once completed. */
-export function topicPercent(lastSectionIndex: number | null, sectionCount: number, completed: boolean): number {
+/**
+ * Percent of a topic read: lesson parts revealed (through the part holding the furthest
+ * section reached) over parts, or 100 once completed. Without headings every section is a part.
+ */
+export function topicPercent(lastSectionIndex: number | null, sections: Section[], completed: boolean): number {
   if (completed) return 100;
-  if (lastSectionIndex === null || sectionCount === 0) return 0;
-  return Math.min(100, Math.floor(((lastSectionIndex + 1) / sectionCount) * 100));
+  const ends = partEnds(sections);
+  if (lastSectionIndex === null || ends.length === 0) return 0;
+  return Math.floor(((partIndexOf(ends, lastSectionIndex) + 1) / ends.length) * 100);
 }
