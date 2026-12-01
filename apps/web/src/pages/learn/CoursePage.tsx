@@ -5,6 +5,7 @@ import { getLearnerCourse } from '../../api/endpoints';
 import { ApiError } from '../../api/client';
 import { messageFor } from '../../api/errors';
 import { qk } from '../../api/queryKeys';
+import { LanguageBadge } from '../../components/LanguageBadge';
 import { LevelBadge } from '../../components/LevelBadge';
 import { ProgressBar } from '../../components/ProgressBar';
 import './learn.css';
@@ -70,7 +71,13 @@ function CourseView({ course }: { course: LearnerCourseDto }) {
         <div className="course__heading">
           <h1>{course.title}</h1>
           <p className="course__meta">
-            <LevelBadge level={course.level} /> · {course.category.name} · {count} {count === 1 ? 'topic' : 'topics'}
+            <LevelBadge level={course.level} /> ·{' '}
+            {course.language && (
+              <>
+                <LanguageBadge language={course.language} /> ·{' '}
+              </>
+            )}
+            {course.category.name} · {count} {count === 1 ? 'topic' : 'topics'}
           </p>
         </div>
       </header>

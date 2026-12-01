@@ -5,6 +5,7 @@ import { getCatalog, getCategories } from '../../api/endpoints';
 import { messageFor } from '../../api/errors';
 import { qk } from '../../api/queryKeys';
 import { Chip } from '../../components/Chip';
+import { LanguageBadge } from '../../components/LanguageBadge';
 import { LEVELS } from '../../components/LevelBadge';
 import { ProgressBar } from '../../components/ProgressBar';
 import './learn.css';
@@ -32,7 +33,15 @@ function CourseCard({ course }: { course: CatalogCourseDto }) {
         <span className="catalog__body">
           <span className="catalog__title">{course.title}</span>
           <ProgressBar percent={course.progress.percent} label={`Progress in ${course.title}`} />
-          <span className="catalog__state">{stateLine(course)}</span>
+          <span className="catalog__state">
+            {stateLine(course)}
+            {course.language && (
+              <>
+                {' '}
+                <LanguageBadge language={course.language} />
+              </>
+            )}
+          </span>
         </span>
       </Link>
     </li>

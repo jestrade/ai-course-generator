@@ -56,3 +56,16 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+
+.ui-language {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  color: var(--primary-dark);
+  white-space: nowrap;
+}

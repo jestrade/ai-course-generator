@@ -65,6 +65,18 @@ function renderPage(response: { status: number; body: unknown }) {
 }
 
 describe('CoursePage', () => {
+  it('shows the language badge, or none when language is null', async () => {
+    renderPage({ status: 200, body: course({ language: 'es' }) });
+    expect(await screen.findByLabelText('Content in Spanish')).toHaveTextContent('ES');
+  });
+
+  it('shows no language badge for a course without a language', async () => {
+    renderPage({ status: 200, body: course() });
+    await screen.findByRole('heading', { name: 'Pasta basics' });
+    expect(screen.queryByText('EN')).not.toBeInTheDocument();
+    expect(screen.queryByText('ES')).not.toBeInTheDocument();
+  });
+
   it('shows the header, overall progress and the reward banner', async () => {
     renderPage({ status: 200, body: course() });
     expect(await screen.findByRole('heading', { name: 'Pasta basics' })).toBeInTheDocument();

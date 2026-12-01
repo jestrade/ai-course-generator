@@ -348,3 +348,24 @@
   background: var(--star);
   border: 2px solid var(--border);
 }
+
+.create-form__fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+
+.create-form__fieldset legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+.create-form__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

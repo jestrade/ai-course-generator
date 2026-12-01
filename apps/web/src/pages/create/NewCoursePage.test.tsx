@@ -1,6 +1,6 @@
 import type { CourseDetailDto } from '@coursegen/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -95,6 +95,23 @@ describe('NewCoursePage', () => {
       categoryId: SCIENCE.id,
     });
     expect(queryClient.getQueryData(['creator', 'course', COURSE_ID])).toEqual(DETAIL);
+  });
+
+  it('offers a content language radio group defaulting to English', async () => {
+    renderPage();
+    const group = await screen.findByRole('group', { name: 'Content language' });
+    expect(within(group).getByRole('radio', { name: 'English' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Español' })).not.toBeChecked();
+  });
+
+  it('sends language es after choosing Español', async () => {
+    const { calls } = renderPage({ 'POST /api/courses': { status: 201, body: DETAIL } });
+    await userEvent.type(await screen.findByLabelText('What do you want to teach?'), 'Volcanoes');
+    await userEvent.click(screen.getByRole('radio', { name: 'Español' }));
+    await userEvent.click(await screen.findByRole('button', { name: /Science/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest an outline' }));
+    await screen.findByText('Course page');
+    expect(JSON.parse(String(postCalls(calls)[0]!.init?.body)).language).toBe('es');
   });
 
   it('shows the drafting state and disables the button while waiting', async () => {

@@ -16,6 +16,10 @@ describeAtViewports('creator screens', () => {
     await page.goto('/create/new');
     await expect(page.getByRole('heading', { name: 'New course' })).toBeVisible();
     await expect(page.getByRole('group').getByRole('button')).toHaveCount(3);
+    const language = page.getByRole('group', { name: 'Content language' });
+    await expect(language.getByRole('radio', { name: 'English' })).toBeChecked();
+    await language.getByRole('radio', { name: 'Español' }).check();
+    await expect(language.getByRole('radio', { name: 'Español' })).toBeChecked();
     await expect(page.getByRole('button', { name: 'Suggest an outline' })).toBeEnabled();
   });
 

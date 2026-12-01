@@ -68,6 +68,15 @@ describe('CatalogPage', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(3);
   });
 
+  it('shows a language badge per course and none for null', async () => {
+    const ES = course({ id: '00000000-0000-4000-8000-000000000011', title: 'Cocina', language: 'es' });
+    const EN = course({ id: '00000000-0000-4000-8000-000000000012', title: 'Cooking', language: 'en' });
+    renderPage({ 'GET /api/learn/courses': { status: 200, body: [ES, EN, NEW] } });
+    expect(await screen.findByLabelText('Content in Spanish')).toHaveTextContent('ES');
+    expect(screen.getByLabelText('Content in English')).toHaveTextContent('EN');
+    expect(screen.getAllByText(/^(EN|ES)$/)).toHaveLength(2);
+  });
+
   it('requests the beginner level and marks the chip pressed', async () => {
     const { calls } = renderPage({
       'GET /api/learn/courses': { status: 200, body: [NEW, STARTED] },

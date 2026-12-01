@@ -1,3 +1,4 @@
+import type { ContentLanguage } from '@coursegen/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +17,7 @@ export function NewCoursePage() {
   const queryClient = useQueryClient();
   const [idea, setIdea] = useState('');
   const [level, setLevel] = useState<keyof typeof LEVELS>('beginner');
+  const [language, setLanguage] = useState<ContentLanguage>('en');
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +48,7 @@ export function NewCoursePage() {
       return;
     }
     setError(null);
-    start.mutate({ idea: trimmed, level, categoryId, language: 'en' });
+    start.mutate({ idea: trimmed, level, categoryId, language });
   }
 
   return (
@@ -83,6 +85,18 @@ export function NewCoursePage() {
             </option>
           ))}
         </select>
+
+        <fieldset className="create-form__fieldset">
+          <legend className="create-form__label">Content language</legend>
+          <label className="create-form__radio">
+            <input type="radio" name="language" value="en" checked={language === 'en'} onChange={() => setLanguage('en')} />
+            English
+          </label>
+          <label className="create-form__radio">
+            <input type="radio" name="language" value="es" checked={language === 'es'} onChange={() => setLanguage('es')} />
+            <span lang="es">Español</span>
+          </label>
+        </fieldset>
 
         <span className="create-form__label" id="new-category-label">
           Category
