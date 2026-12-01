@@ -9,7 +9,7 @@ export interface OllamaOptions {
   model: string;
   /** Context window in tokens; bounds the model's memory use. */
   numCtx?: number;
-  /** How long Ollama keeps the model loaded after a call, e.g. `30m`. */
+  /** How long Ollama keeps the model loaded after a call, e.g. `30m`, or `-1` to keep it loaded. */
   keepAlive?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -17,6 +17,11 @@ export interface OllamaOptions {
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_KEEP_ALIVE = '30m';
+
+/** Ollama reads a string as a duration (`30m`, which needs a unit) and a number as seconds (`-1`, `0`). */
+function keepAliveValue(value: string): string | number {
+  return /^-?\d+$/.test(value) ? Number(value) : value;
+}
 
 /** Adapts Ollama's /api/chat structured-output mode to LlmProvider. */
 export function createOllamaProvider(options: OllamaOptions): LlmProvider {
@@ -41,7 +46,7 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
             stream: false,
             format: jsonSchema,
             options: { num_ctx: options.numCtx ?? DEFAULT_OLLAMA_NUM_CTX },
-            keep_alive: options.keepAlive ?? DEFAULT_KEEP_ALIVE,
+            keep_alive: keepAliveValue(options.keepAlive ?? DEFAULT_KEEP_ALIVE),
             messages: [{ role: 'user', content }],
           },
           timeoutMs,

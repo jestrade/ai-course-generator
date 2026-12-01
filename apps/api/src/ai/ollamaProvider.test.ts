@@ -18,11 +18,12 @@ function makeFetch(...responses: (Response | Error)[]) {
   });
 }
 
-const provider = (fetchImpl: typeof fetch, extra: { baseUrl?: string; timeoutMs?: number } = {}) =>
+const provider = (fetchImpl: typeof fetch, extra: { baseUrl?: string; timeoutMs?: number; keepAlive?: string } = {}) =>
   createOllamaProvider({
     baseUrl: extra.baseUrl ?? 'http://ollama.test:11434',
     model: 'test-model',
     timeoutMs: extra.timeoutMs,
+    keepAlive: extra.keepAlive,
     fetch: fetchImpl,
   });
 
@@ -50,6 +51,17 @@ describe('createOllamaProvider', () => {
     expect(body.messages[0].role).toBe('user');
     expect(body.messages[0].content).toContain('Make a title');
     expect(body.messages[0].content).toContain('"title"');
+  });
+
+  it.each([
+    ['-1', -1],
+    ['0', 0],
+    ['30m', '30m'],
+    ['1h', '1h'],
+  ])('sends keep_alive %s as %j', async (keepAlive, expected) => {
+    const fetchMock = makeFetch(reply('{"title":"X"}'));
+    await provider(fetchMock, { keepAlive }).generateStructured('p', schema);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body)).keep_alive).toBe(expected);
   });
 
   it('keeps a single slash when the base URL ends with one', async () => {
