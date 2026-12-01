@@ -76,6 +76,7 @@ describe('courseDetailDtoSchema', () => {
       level: 'beginner',
       category: { id: CATEGORY_ID, name: 'Design', icon: '🎨' },
       status: 'draft',
+      language: null,
       topicCount: 0,
       createdAt: '2026-11-27T10:00:00.000Z',
       publishedAt: null,
@@ -98,6 +99,7 @@ describe('topicDtoSchema quiz field', () => {
     summary: 'S',
     status: 'ready',
     sections: [],
+    lessonParts: null,
   };
   const question = {
     kind: 'true_false',
@@ -110,5 +112,27 @@ describe('topicDtoSchema quiz field', () => {
   it('accepts a topic without a quiz and one with a ready quiz', () => {
     expect(topicDtoSchema.safeParse({ ...base, quiz: null }).success).toBe(true);
     expect(topicDtoSchema.safeParse({ ...base, quiz: { status: 'ready', questions: [question] } }).success).toBe(true);
+  });
+});
+
+describe('content model', () => {
+  it('sections accept headings and code blocks', () => {
+    expect(sectionSchema.parse({ type: 'heading', text: 'Install it' })).toBeTruthy();
+    expect(sectionSchema.parse({ type: 'code', language: 'bash', code: 'npm i' })).toBeTruthy();
+    expect(sectionSchema.parse({ type: 'code', language: 'c++', code: 'int x;' })).toBeTruthy();
+  });
+
+  it('code language is a short lowercase tag', () => {
+    expect(sectionSchema.safeParse({ type: 'code', language: 'Bash', code: 'x' }).success).toBe(false);
+    expect(sectionSchema.safeParse({ type: 'code', language: 'a'.repeat(21), code: 'x' }).success).toBe(false);
+    expect(sectionSchema.safeParse({ type: 'code', language: 'js', code: 'x'.repeat(4001) }).success).toBe(false);
+    expect(sectionSchema.safeParse({ type: 'heading', text: 'x'.repeat(121) }).success).toBe(false);
+  });
+
+  it('new courses default to English and accept Spanish', () => {
+    const base = { idea: 'Git basics', level: 'beginner', categoryId: CATEGORY_ID };
+    expect(createCourseInputSchema.parse(base).language).toBe('en');
+    expect(createCourseInputSchema.parse({ ...base, language: 'es' }).language).toBe('es');
+    expect(createCourseInputSchema.safeParse({ ...base, language: 'fr' }).success).toBe(false);
   });
 });

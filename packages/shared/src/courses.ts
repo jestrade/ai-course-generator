@@ -11,8 +11,19 @@ export type TopicStatus = z.infer<typeof topicStatusSchema>;
 export const sectionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string().min(1).max(2000) }),
   z.object({ type: z.literal('key_idea'), text: z.string().min(1).max(500) }),
+  z.object({ type: z.literal('heading'), text: z.string().min(1).max(120) }),
+  z.object({
+    type: z.literal('code'),
+    language: z.string().min(1).max(20).regex(/^[a-z0-9+#-]+$/),
+    code: z.string().min(1).max(4000),
+  }),
 ]);
 export type Section = z.infer<typeof sectionSchema>;
+
+export const MAX_LESSON_SECTIONS = 80;
+
+export const contentLanguageSchema = z.enum(['en', 'es']);
+export type ContentLanguage = z.infer<typeof contentLanguageSchema>;
 
 export const topicProposalSchema = z.object({
   title: z.string().min(1).max(120),
@@ -31,8 +42,11 @@ export const createCourseInputSchema = z.object({
   idea: z.string().trim().min(3).max(500),
   level: levelSchema,
   categoryId: z.uuid(),
+  language: contentLanguageSchema.default('en'),
 });
 export type CreateCourseInput = z.infer<typeof createCourseInputSchema>;
+/** The request body: `language` may be omitted and then defaults to English. */
+export type CreateCourseRequest = z.input<typeof createCourseInputSchema>;
 
 export const chatMessageInputSchema = z.object({
   content: z.string().trim().min(1).max(1000),
@@ -47,6 +61,9 @@ export const chatMessageDtoSchema = z.object({
 });
 export type ChatMessageDto = z.infer<typeof chatMessageDtoSchema>;
 
+export const lessonPartsSchema = z.object({ done: z.number().int().min(0), total: z.number().int().min(1) }).nullable();
+export type LessonParts = z.infer<typeof lessonPartsSchema>;
+
 export const topicDtoSchema = z.object({
   id: z.uuid(),
   position: z.number().int().positive(),
@@ -55,6 +72,7 @@ export const topicDtoSchema = z.object({
   status: topicStatusSchema,
   sections: z.array(sectionSchema),
   quiz: creatorQuizDtoSchema.nullable(),
+  lessonParts: lessonPartsSchema,
 });
 export type TopicDto = z.infer<typeof topicDtoSchema>;
 
@@ -64,6 +82,7 @@ export const courseSummaryDtoSchema = z.object({
   idea: z.string(),
   level: levelSchema,
   category: categoryDtoSchema,
+  language: contentLanguageSchema.nullable(),
   status: courseStatusSchema,
   topicCount: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),

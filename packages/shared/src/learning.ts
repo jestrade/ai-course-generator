@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { categoryDtoSchema, levelSchema, sectionSchema } from './courses';
+import { categoryDtoSchema, contentLanguageSchema, levelSchema, sectionSchema } from './courses';
 import { badgeDtoSchema } from './rewards';
 
 /** An empty value (`?level=`, as an "All" select sends it) means "no filter". */
@@ -32,6 +32,7 @@ export const catalogCourseDtoSchema = z.object({
   title: z.string(),
   level: levelSchema,
   category: categoryDtoSchema,
+  language: contentLanguageSchema.nullable(),
   topicCount: z.number().int().nonnegative(),
   publishedAt: z.iso.datetime(),
   progress: courseProgressDtoSchema,

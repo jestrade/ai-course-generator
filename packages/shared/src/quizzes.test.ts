@@ -3,6 +3,7 @@ import {
   learnerQuestionSchema,
   quizAttemptInputSchema,
   quizGenerationSchema,
+  quizQuestionSchema,
   type QuizQuestion,
 } from './quizzes';
 
@@ -88,5 +89,14 @@ describe('quiz schemas', () => {
     expect(quizAttemptInputSchema.safeParse({ answers: [0, -1] }).success).toBe(false);
     expect(quizAttemptInputSchema.safeParse({ answers: [0, 1.5] }).success).toBe(false);
     expect(quizAttemptInputSchema.safeParse({ answers: [] }).success).toBe(false);
+  });
+});
+
+describe('true/false language pairs', () => {
+  const q = (options: string[]) => ({ kind: 'true_false', prompt: 'p', options, correctIndex: 0, explanation: 'e' });
+  it('accepts the English or the Spanish pair, never a mix', () => {
+    expect(quizQuestionSchema.safeParse(q(['Verdadero', 'Falso'])).success).toBe(true);
+    expect(quizQuestionSchema.safeParse(q(['True', 'False'])).success).toBe(true);
+    expect(quizQuestionSchema.safeParse(q(['True', 'Falso'])).success).toBe(false);
   });
 });

@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 export const QUIZ_QUESTION_COUNT = 5;
 
+export const TRUE_FALSE_OPTIONS = {
+  en: ['True', 'False'],
+  es: ['Verdadero', 'Falso'],
+} as const;
+
 const questionKindSchema = z.enum(['true_false', 'multiple_choice']);
 
 export const quizQuestionSchema = z
@@ -14,8 +19,14 @@ export const quizQuestionSchema = z
   })
   .superRefine((question, ctx) => {
     if (question.kind === 'true_false') {
-      if (question.options.length !== 2 || question.options[0] !== 'True' || question.options[1] !== 'False') {
-        ctx.addIssue({ code: 'custom', path: ['options'], message: 'True/false options must be ["True","False"]' });
+      const isPair = (pair: readonly string[]) =>
+        question.options.length === pair.length && pair.every((option, index) => question.options[index] === option);
+      if (!isPair(TRUE_FALSE_OPTIONS.en) && !isPair(TRUE_FALSE_OPTIONS.es)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['options'],
+          message: 'True/false options must be ["True","False"] or ["Verdadero","Falso"]',
+        });
       }
     } else {
       if (question.options.length !== 4) {
