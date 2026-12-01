@@ -95,6 +95,7 @@ select:focus-visible {
 
 .btn-secondary:active {
   background: var(--track);
+  color: var(--primary-dark);
   filter: brightness(0.95);
 }
 
