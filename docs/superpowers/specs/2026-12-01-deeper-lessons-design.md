@@ -69,13 +69,13 @@ The product owner picked **A**.
 - `writingRules` takes the language: `'en'` → "Write everything in English", `'es'` → "Write everything in Spanish", `null` → today's "Write in the same language as the idea" (so pre-feature drafts still in chat keep their language). Used by the proposal, refinement, outline, part and quiz prompts; the `.replace('the idea', …)` hack in the old lesson prompt goes away.
 - True/false options for `null` courses stay `["True", "False"]` unless the model wrote the lesson in Spanish; the schema accepts either pair, so the quiz prompt for `null` says "use True/False, or Verdadero/Falso if the lesson is in Spanish".
 - The new course form shows "Content language" with English / Español (radio or select, default English). Catalog cards and the course page show a small language badge ("EN" / "ES"); courses with `null` show none.
-- Context size: 8192 tokens covers a ~2,600-word lesson plus prompt and schema for the quiz call (about 5,000 tokens). A test checks the quiz prompt for the longest allowed lesson stays under that budget, estimated at 4 characters per token; if not, the builder raises the default.
+- Context size: a test checks the quiz prompt for the longest lesson the job can produce (7 full parts with 3 code blocks each) stays under the context budget, estimated at 4 characters per token. That worst case measured about 11,300 tokens, over 8192 and 12288, so the builder raised the default to 16384 (updated during implementation).
 
 ### Keeping the Mac responsive
 
 - **One AI call at a time:** a decorator around the `LlmProvider` (a one-slot queue) serialises every call in the process — job calls and creators' chat calls alike. The two job queues also drop to one local worker each.
 - *(Claude's call)* **Creators go first:** interactive calls (course proposal and chat refinement) take priority over queued job calls, so a creator waits at most for the call already running. To keep a long wait from failing a chat update, `PROPOSAL_STALE_MS` rises from 5 to 10 minutes (a provider call can take up to 2 × 2 minutes with its one retry, plus the call it waits behind).
-- **Bounded context for Ollama:** requests send `options.num_ctx` (default 8192, env `OLLAMA_NUM_CTX`) and `keep_alive` (default `30m`, env `OLLAMA_KEEP_ALIVE`) so the model stays loaded between calls instead of reloading. Gemini is unaffected by these two settings.
+- **Bounded context for Ollama:** requests send `options.num_ctx` (default 16384, env `OLLAMA_NUM_CTX`) and `keep_alive` (default `30m`, env `OLLAMA_KEEP_ALIVE`) so the model stays loaded between calls instead of reloading. Gemini is unaffected by these two settings.
 - The per-call timeout stays at 2 minutes.
 
 ### Screens
@@ -104,7 +104,7 @@ The product owner picked **A**.
 3. Chat replies wait behind generation calls (one AI call at a time across the whole app).
 4. A new `heading` section kind for each part's title, so long lessons stay scannable.
 5. Language badge on catalog cards and the course page; no language filter.
-6. Defaults: `num_ctx` 8192 and `keep_alive` 30 minutes, both overridable in `.env`.
+6. Defaults: `num_ctx` 16384 (raised from 8192 by the quiz budget test) and `keep_alive` 30 minutes, both overridable in `.env`.
 
 ## Left to the builder
 
