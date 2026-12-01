@@ -45,6 +45,17 @@ describeAtViewports('creator screens', () => {
     await expect(topic.locator('.gen__option--correct').nth(1)).toContainText('Chlorophyll');
   });
 
+  test('preview shows a heading and a code block that scrolls inside itself', async ({ page }) => {
+    await page.goto(`/create/courses/${readyDetail.id}`);
+    const topic = page.locator('.gen__details', { hasText: 'Light reactions' });
+    await topic.getByText('Light reactions').click();
+    await expect(topic.getByRole('heading', { level: 2, name: 'Install the tools' })).toBeVisible();
+    const pre = topic.getByLabel('Code example in bash');
+    await expect(pre).toBeVisible();
+    const [scrollWidth, clientWidth] = await pre.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+    if ((page.viewportSize()?.width ?? 0) <= 375) expect(scrollWidth).toBeGreaterThan(clientWidth);
+  });
+
   test('ready preview offers Publish', async ({ page }) => {
     await page.goto(`/create/courses/${readyDetail.id}`);
     await expect(page.getByRole('heading', { name: /Ready to publish/ })).toBeVisible();

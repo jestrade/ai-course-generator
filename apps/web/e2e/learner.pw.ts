@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { describeAtViewports } from './checks';
-import { COURSE_ID, TOPIC_2, completion } from './fixtures';
+import { COURSE_ID, TOPIC_2, codeSections, completion, learnerTopic } from './fixtures';
 
 describeAtViewports('learner screens', () => {
   test('catalog shows cards and filter chips', async ({ page }) => {
@@ -48,3 +48,18 @@ describeAtViewports('learner screens', () => {
     await expect(page.getByRole('listitem', { name: 'Explorer, not earned yet' })).toBeVisible();
   });
 });
+
+describeAtViewports(
+  'reader code blocks',
+  () => {
+    test('a long code line scrolls inside its block', async ({ page }) => {
+      await page.goto(`/learn/topics/${TOPIC_2}`);
+      await expect(page.getByRole('heading', { level: 2, name: 'Install the tools' })).toBeVisible();
+      const pre = page.getByLabel('Code example in bash');
+      await expect(pre).toBeVisible();
+      const [scrollWidth, clientWidth] = await pre.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+      if ((page.viewportSize()?.width ?? 0) <= 375) expect(scrollWidth).toBeGreaterThan(clientWidth);
+    });
+  },
+  { overrides: { [`/api/learn/topics/${TOPIC_2}`]: { ...learnerTopic, completed: true, sections: codeSections } } },
+);

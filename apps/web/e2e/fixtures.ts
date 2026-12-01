@@ -76,6 +76,12 @@ export const learnerCourse = {
   ],
 };
 
+/** A heading and a 240-char single-line code section: it must scroll inside its block, never the page. */
+export const codeSections = [
+  { type: 'heading', text: 'Install the tools' },
+  { type: 'code', language: 'bash', code: `npm install ${'some-very-long-package-name-'.repeat(8)}`.slice(0, 240) },
+];
+
 export const learnerTopic = {
   ...topicSummary(TOPIC_2, 2),
   courseId: COURSE_ID,
@@ -174,6 +180,7 @@ const readyTopic = (n: number, status: 'ready' | 'pending' | 'failed', quiz: 're
       ? [
           { type: 'text', text: 'Some generated explanation text.' },
           { type: 'key_idea', text: 'A key idea worth remembering.' },
+          ...codeSections,
         ]
       : [],
   lessonParts: null,

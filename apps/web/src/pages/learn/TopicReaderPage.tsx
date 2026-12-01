@@ -5,30 +5,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { completeTopic, getLearnerCourse, getLearnerTopic, getRewards, saveProgress } from '../../api/endpoints';
 import { messageFor } from '../../api/errors';
 import { invalidateLearning, qk } from '../../api/queryKeys';
+import { LessonSection } from '../../components/LessonSection';
 import { ProgressBar } from '../../components/ProgressBar';
 import { useToast } from '../../components/Toast';
 import './learn.css';
-
-function Section({ section }: { section: LearnerTopicDto['sections'][number] }) {
-  if (section.type === 'key_idea') {
-    return (
-      <div className="reader__idea">
-        <span aria-hidden="true">💡</span>
-        <p>{section.text}</p>
-      </div>
-    );
-  }
-  // Interim rendering as plain React text; the full lesson rendering comes with the reader work.
-  if (section.type === 'heading') return <h3>{section.text}</h3>;
-  if (section.type === 'code') {
-    return (
-      <pre>
-        <code>{section.code}</code>
-      </pre>
-    );
-  }
-  return <p className="reader__text">{section.text}</p>;
-}
 
 function TopicReader({ topic }: { topic: LearnerTopicDto }) {
   const navigate = useNavigate();
@@ -137,7 +117,7 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
 
       <div className="reader__sections">
         {topic.sections.slice(0, visible).map((section, index) => (
-          <Section key={index} section={section} />
+          <LessonSection key={index} section={section} variant="reader" />
         ))}
       </div>
 

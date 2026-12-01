@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { publishCourse, retryCourse, unpublishCourse } from '../../api/endpoints';
 import { messageFor } from '../../api/errors';
 import { invalidateLearning, qk } from '../../api/queryKeys';
+import { LessonSection } from '../../components/LessonSection';
 import { ProgressBar } from '../../components/ProgressBar';
 import './create.css';
 
@@ -12,10 +13,10 @@ type Topic = CourseDetailDto['topics'][number];
 
 const PART_ICON: Record<Topic['status'], string> = { ready: '✅', pending: '⏳', failed: '⚠️' };
 
-function Part({ name, status }: { name: string; status: Topic['status'] }) {
+function Part({ name, status, label }: { name: string; status: Topic['status']; label?: string }) {
   return (
     <span className="gen__part">
-      <span aria-hidden="true">{PART_ICON[status]}</span> {name} {status}
+      <span aria-hidden="true">{PART_ICON[status]}</span> {name} {label ?? status}
     </span>
   );
 }
@@ -27,7 +28,11 @@ function TopicList({ topics }: { topics: Topic[] }) {
         <li key={topic.id} className="gen__topic">
           <span className="gen__topic-title">{topic.title}</span>
           <span className="gen__parts">
-            <Part name="Lesson" status={topic.status} />
+            <Part
+              name="Lesson"
+              status={topic.status}
+              label={topic.status === 'pending' && topic.lessonParts ? `${topic.lessonParts.done}/${topic.lessonParts.total}` : undefined}
+            />
             {topic.quiz && <Part name="Quiz" status={topic.quiz.status} />}
           </span>
         </li>
@@ -75,30 +80,9 @@ function Preview({ topics }: { topics: Topic[] }) {
         <details key={topic.id} className="card gen__details">
           <summary>{topic.title}</summary>
           <div className="gen__sections">
-            {topic.sections.map((section, index) => {
-              // Interim rendering as plain React text; the full lesson rendering comes with the reader work.
-              if (section.type === 'key_idea') {
-                return (
-                  <div key={index} className="gen__idea">
-                    <span aria-hidden="true">💡</span>
-                    <p>{section.text}</p>
-                  </div>
-                );
-              }
-              if (section.type === 'heading') return <h4 key={index}>{section.text}</h4>;
-              if (section.type === 'code') {
-                return (
-                  <pre key={index}>
-                    <code>{section.code}</code>
-                  </pre>
-                );
-              }
-              return (
-                <p key={index} className="gen__text">
-                  {section.text}
-                </p>
-              );
-            })}
+            {topic.sections.map((section, index) => (
+              <LessonSection key={index} section={section} variant="preview" />
+            ))}
           </div>
           {topic.quiz?.status === 'ready' && topic.quiz.questions.length > 0 && (
             <QuizPreview questions={topic.quiz.questions} />

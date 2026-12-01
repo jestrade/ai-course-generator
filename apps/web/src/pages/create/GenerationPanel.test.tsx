@@ -134,6 +134,24 @@ describe('GenerationPanel', () => {
     expect(items[2]).toHaveTextContent('Quiz failed');
   });
 
+  it('shows lesson progress while a pending lesson is being written', async () => {
+    renderPage({
+      [`GET ${URL_PATH}`]: {
+        status: 200,
+        body: detail({
+          status: 'generating',
+          topics: [
+            { ...withQuiz(topic(1, 'pending'), 'pending'), lessonParts: { done: 3, total: 6 } },
+            withQuiz(topic(2, 'pending'), 'pending'),
+          ],
+        }),
+      },
+    });
+    const items = await screen.findAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Lesson 3/6');
+    expect(items[1]).toHaveTextContent('Lesson pending');
+  });
+
   it('counts lesson and quiz parts in the heading', async () => {
     renderPage({
       [`GET ${URL_PATH}`]: {
