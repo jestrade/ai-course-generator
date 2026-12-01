@@ -71,6 +71,12 @@ const provider = (behaviour: 'succeed' | 'fail' | 'fail-quiz'): LlmProvider => (
     const isQuiz = _prompt.includes('short quiz');
     if (behaviour === 'fail-quiz' && isQuiz) throw new AiGenerationError('quiz model unavailable');
     if (isQuiz) return schema.parse(quizReply);
+    if (/5 to 7 parts/i.test(_prompt)) {
+      return schema.parse({
+        parts: [1, 2, 3, 4, 5].map((n) => ({ heading: `Part ${n}`, purpose: `Purpose ${n}` })),
+        needsCode: false,
+      });
+    }
     return schema.parse({
       sections: [
         { type: 'text', text: 'Explained' },

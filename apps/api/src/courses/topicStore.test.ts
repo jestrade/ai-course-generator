@@ -58,6 +58,57 @@ describe('topics.listForCourse lessonParts', () => {
   });
 });
 
+describe('topics.saveOutline and savePart', () => {
+  const outline = (label: string) => ({
+    parts: [1, 2, 3, 4, 5].map((n) => ({ heading: `${label} ${n}`, purpose: 'Purpose' })),
+    needsCode: false,
+  });
+  const updatedAt = async (id: string) =>
+    (await db.pool.query<{ updated_at: Date }>('select updated_at from topics where id = $1', [id])).rows[0]!.updated_at;
+
+  it('stores the outline once; a second save loses and the first stays', async () => {
+    const { topicIds } = await generatingCourse();
+    const before = await updatedAt(topicIds[0]!);
+    expect(await topics.saveOutline(topicIds[0]!, outline('First'))).toBe(true);
+    expect(await updatedAt(topicIds[0]!)).not.toEqual(before);
+    expect(await topics.saveOutline(topicIds[0]!, outline('Second'))).toBe(false);
+    const found = await topics.findWithCourse(topicIds[0]!);
+    expect(found!.topic.outline).toEqual(outline('First'));
+    expect(found!.topic.parts).toEqual([]);
+  });
+
+  it('appends parts only in order and only once per index', async () => {
+    const { topicIds } = await generatingCourse();
+    const id = topicIds[0]!;
+    await topics.saveOutline(id, outline('O'));
+    expect(await topics.savePart(id, 1, sections)).toBe(false);
+    const before = await updatedAt(id);
+    expect(await topics.savePart(id, 0, sections)).toBe(true);
+    expect(await updatedAt(id)).not.toEqual(before);
+    expect(await topics.savePart(id, 0, [{ type: 'text', text: 'Other' }, { type: 'text', text: 'Other' }])).toBe(false);
+    expect(await topics.savePart(id, 1, sections)).toBe(true);
+    expect((await topics.findWithCourse(id))!.topic.parts).toEqual([sections, sections]);
+  });
+
+  it('writes nothing once the topic is no longer pending', async () => {
+    const { topicIds } = await generatingCourse();
+    const id = topicIds[0]!;
+    await topics.saveOutline(id, outline('O'));
+    await topics.markFailed(id);
+    expect(await topics.savePart(id, 0, sections)).toBe(false);
+    expect(await topics.saveOutline(topicIds[1]!, outline('O'))).toBe(true);
+    await topics.markFailed(topicIds[2]!);
+    expect(await topics.saveOutline(topicIds[2]!, outline('O'))).toBe(false);
+  });
+
+  it('findWithCourse returns null outline and no parts for a fresh topic', async () => {
+    const { topicIds } = await generatingCourse();
+    const found = await topics.findWithCourse(topicIds[0]!);
+    expect(found!.topic.outline).toBeNull();
+    expect(found!.topic.parts).toEqual([]);
+  });
+});
+
 describe('courses.startGeneration', () => {
   it('moves the draft to generating and creates pending topics numbered 1..n', async () => {
     const { courseId, topicIds, creatorId } = await generatingCourse();

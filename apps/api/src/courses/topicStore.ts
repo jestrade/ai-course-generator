@@ -2,9 +2,11 @@ import type { ContentLanguage, CourseStatus, Level, Section, TopicDto } from '@c
 import { isUuid } from '../db/ids';
 import type { Pool } from '../db/pool';
 import { withTransaction } from '../db/transaction';
+import type { TopicOutline } from '../ai/prompts/topicOutline.v1';
 
 export interface TopicWithCourse {
-  topic: TopicDto & { courseId: string };
+  /** `outline` and `parts` are the lesson written so far: the plan, then each finished part's sections in order. */
+  topic: TopicDto & { courseId: string; outline: TopicOutline | null; parts: Section[][] };
   /** `generation` is the course's retry count: jobs from an earlier run carry an older number. */
   course: { id: string; status: CourseStatus; generation: number; title: string | null; level: Level; language: ContentLanguage | null; categoryName: string };
   allTopicTitles: string[];
@@ -13,6 +15,13 @@ export interface TopicWithCourse {
 export interface TopicStore {
   listForCourse(courseId: string): Promise<TopicDto[]>;
   findWithCourse(topicId: string): Promise<TopicWithCourse | null>;
+  /** Stores the lesson outline. False if the topic is not pending or already has one (the first outline wins). */
+  saveOutline(topicId: string, outline: TopicOutline): Promise<boolean>;
+  /**
+   * Appends part `partIndex`. False unless the topic is pending and exactly `partIndex` parts are stored,
+   * so overlapping jobs never store a part twice or out of order.
+   */
+  savePart(topicId: string, partIndex: number, sections: Section[]): Promise<boolean>;
   /** pending -> ready with its content. False if the topic was not pending (already done, or failed). */
   markReady(topicId: string, sections: Section[]): Promise<boolean>;
   /** pending -> failed. */
@@ -55,9 +64,11 @@ export function createTopicStore(pool: Pool): TopicStore {
           language: ContentLanguage | null;
           categoryName: string;
           allTopicTitles: string[];
+          outline: TopicOutline | null;
+          parts: Section[][];
         }
       >(
-        `select ${topicColumns}, t.course_id as "courseId",
+        `select ${topicColumns}, t.outline, t.parts, t.course_id as "courseId",
                 c.status as "courseStatus", c.retry_count as "generation", c.title as "courseTitle", c.level, c.language, k.name as "categoryName",
                 (select array_agg(o.title order by o.position) from topics o where o.course_id = c.id)
                   as "allTopicTitles"
@@ -80,6 +91,8 @@ export function createTopicStore(pool: Pool): TopicStore {
           sections: row.sections,
           quiz: null,
           lessonParts: null,
+          outline: row.outline,
+          parts: row.parts,
         },
         course: {
           id: row.courseId,
@@ -92,6 +105,24 @@ export function createTopicStore(pool: Pool): TopicStore {
         },
         allTopicTitles: row.allTopicTitles,
       };
+    },
+
+    async saveOutline(topicId, outline) {
+      const { rowCount } = await pool.query(
+        `update topics set outline = $2, updated_at = clock_timestamp() where id = $1 and status = 'pending' and outline is null`,
+        [topicId, JSON.stringify(outline)],
+      );
+      return rowCount === 1;
+    },
+
+    async savePart(topicId, partIndex, sections) {
+      // jsonb_build_array wraps the part, so `||` appends it as one element instead of splicing its sections.
+      const { rowCount } = await pool.query(
+        `update topics set parts = parts || jsonb_build_array($3::jsonb), updated_at = clock_timestamp()
+         where id = $1 and status = 'pending' and jsonb_array_length(parts) = $2`,
+        [topicId, partIndex, JSON.stringify(sections)],
+      );
+      return rowCount === 1;
     },
 
     async markReady(topicId, sections) {
