@@ -67,12 +67,17 @@ function TopicReader({ topic }: { topic: LearnerTopicDto }) {
     },
   });
 
-  // A topic opened for the first time counts as started on the course page.
+  // A topic opened for the first time counts as started on the course page. A saved section
+  // in the middle of a part (the lesson changed) is moved to that part's end, which is shown,
+  // so the server agrees the learner reached it.
   const markedStarted = useRef(false);
   useEffect(() => {
-    if (markedStarted.current || topic.completed || topic.lastSectionIndex !== null) return;
+    if (markedStarted.current || topic.completed) return;
+    const last = topic.lastSectionIndex;
+    const target = last === null ? (ends[0] ?? 0) : ends.length > 0 ? ends[partIndexOf(ends, last)]! : last;
+    if (last !== null && target <= last) return;
     markedStarted.current = true;
-    progress.mutate(ends[0] ?? 0);
+    progress.mutate(target);
   }, [topic.completed, topic.lastSectionIndex, progress, ends]);
 
   const course = courseQuery.data;

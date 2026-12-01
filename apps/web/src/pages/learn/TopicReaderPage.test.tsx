@@ -414,10 +414,32 @@ describe('TopicReaderPage', () => {
       await waitFor(() => expect(putBodies(api)).toEqual([{ lastSectionIndex: 2 }, { lastSectionIndex: 5 }]));
     });
 
-    it('shows through the end of the part that holds the saved section', async () => {
-      renderPage(topicRoute(partsTopic({ lastSectionIndex: 3 })));
+    it('shows through the end of the part that holds the saved section and saves that end once', async () => {
+      let saved = 3;
+      const api = renderPage({
+        ...topicRoute(partsTopic({ lastSectionIndex: 3, nextTopicId: null })),
+        [`PUT /api/learn/topics/${T2}/progress`]: (init) => {
+          saved = (JSON.parse(String(init?.body)) as { lastSectionIndex: number }).lastSectionIndex;
+          return { status: 200, body: summary(T2, 2, 'Making sauce') };
+        },
+        [`POST /api/learn/topics/${T2}/complete`]: () =>
+          saved >= 5
+            ? { status: 200, body: result({ starsEarned: 0 }) }
+            : { status: 409, body: { code: 'NOT_FINISHED' } },
+      });
       expect(await screen.findByText('simmer(10)')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Mark as complete ✓' })).toBeInTheDocument();
+      await waitFor(() => expect(putBodies(api)).toEqual([{ lastSectionIndex: 5 }]));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mark as complete ✓' }));
+      expect(await screen.findByText('Topic already completed')).toBeInTheDocument();
+      expect(putBodies(api)).toHaveLength(1);
+    });
+
+    it('sends no save when the saved section already ends its part', async () => {
+      const api = renderPage(topicRoute(partsTopic({ lastSectionIndex: 2 })));
+      expect(await screen.findByText('Taste as you go')).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(putBodies(api)).toEqual([]);
     });
 
     it('a failed save hides the new part again', async () => {
