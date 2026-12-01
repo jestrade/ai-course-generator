@@ -50,6 +50,14 @@ describe('catalog', () => {
     ]);
   });
 
+  it('carries the course language, null for courses without one', async () => {
+    const { get } = await setup();
+    await createCourseFixture(db.pool, { creatorSub: 'es-creator', title: 'Curso', language: 'es' });
+    const list = (await get('/api/learn/courses')).json() as { title: string; language: string | null }[];
+    expect(list.find((c) => c.title === 'Intro to UX')?.language).toBeNull();
+    expect(list.find((c) => c.title === 'Curso')?.language).toBe('es');
+  });
+
   it.each(['creator', 'admin'] as const)('is readable by a %s too', async (role) => {
     const { get, deps } = await setup();
     const other = await signInAs(deps, role, `${role}-reader`);

@@ -62,6 +62,7 @@ export function createTopicContentHandler(deps: {
           courseTitle: course.title ?? '',
           level: course.level,
           category: course.categoryName,
+          language: course.language,
           topicTitle: topic.title,
           topicSummary: topic.summary,
           allTopicTitles: found.allTopicTitles,

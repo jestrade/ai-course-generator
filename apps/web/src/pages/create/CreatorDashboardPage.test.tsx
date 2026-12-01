@@ -16,6 +16,7 @@ function course(n: number, overrides: Partial<CourseSummaryDto> = {}): CourseSum
     title: `Course ${n}`,
     idea: `Idea ${n}`,
     level: 'beginner',
+    language: null,
     category: CATEGORY,
     status: 'draft',
     topicCount: 4,

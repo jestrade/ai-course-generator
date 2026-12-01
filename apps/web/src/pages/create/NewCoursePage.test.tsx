@@ -16,6 +16,7 @@ const DETAIL: CourseDetailDto = {
   title: 'Volcanoes 101',
   idea: 'Teach me about volcanoes',
   level: 'intermediate',
+  language: null,
   category: SCIENCE,
   status: 'draft',
   topicCount: 3,
@@ -90,6 +91,7 @@ describe('NewCoursePage', () => {
     expect(JSON.parse(String(post!.init?.body))).toEqual({
       idea: 'Teach me about volcanoes',
       level: 'intermediate',
+      language: 'en',
       categoryId: SCIENCE.id,
     });
     expect(queryClient.getQueryData(['creator', 'course', COURSE_ID])).toEqual(DETAIL);

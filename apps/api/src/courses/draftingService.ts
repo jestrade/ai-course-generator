@@ -39,13 +39,19 @@ export function createDraftingService(deps: {
       await rateLimiter.consume(creatorId);
 
       const proposal = await llm.generateStructured(
-        buildCourseProposalPrompt({ idea: input.idea, level: input.level, category: category.name }),
+        buildCourseProposalPrompt({
+          idea: input.idea,
+          level: input.level,
+          category: category.name,
+          language: input.language,
+        }),
         courseProposalSchema,
       );
       return courses.createDraft({
         creatorId,
         idea: input.idea,
         level: input.level,
+        language: input.language,
         categoryId: category.id,
         title: proposal.title,
         draftTopics: proposal.topics,
@@ -74,6 +80,7 @@ export function createDraftingService(deps: {
             idea: current.idea,
             level: current.level,
             category: current.category.name,
+            language: current.language,
             title: current.title ?? '',
             topics: current.draftTopics,
             history: await courses.messages(courseId),

@@ -26,6 +26,7 @@ function topic(position: number, status: 'pending' | 'ready' | 'failed', text = 
           ]
         : [],
     quiz: null,
+    lessonParts: null,
   };
 }
 
@@ -58,6 +59,7 @@ function detail(overrides: Partial<CourseDetailDto> = {}): CourseDetailDto {
     title: 'Volcanoes 101',
     idea: 'Teach me about volcanoes',
     level: 'beginner',
+    language: null,
     category: SCIENCE,
     status: 'ready',
     topicCount: 3,

@@ -1,4 +1,4 @@
-import type { CategoryDto, Level, Section } from '@coursegen/shared';
+import type { CategoryDto, ContentLanguage, Level, Section } from '@coursegen/shared';
 import { isUuid } from '../db/ids';
 import type { Pool } from '../db/pool';
 
@@ -6,6 +6,7 @@ export interface PublishedCourse {
   id: string;
   title: string;
   level: Level;
+  language: ContentLanguage | null;
   category: CategoryDto;
   topicCount: number;
   publishedAt: Date;
@@ -39,7 +40,7 @@ export interface CatalogStore {
 }
 
 const courseColumns = `
-  c.id, c.title, c.level, c.published_at as "publishedAt",
+  c.id, c.title, c.level, c.language, c.published_at as "publishedAt",
   json_build_object('id', k.id, 'name', k.name, 'icon', k.icon) as category,
   (select count(*)::int from topics t where t.course_id = c.id) as "topicCount"`;
 

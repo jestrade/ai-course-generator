@@ -33,6 +33,7 @@ const catalogCourse = (n: number, title: string, level: 'beginner' | 'intermedia
   id: uuid(100 + n),
   title,
   level,
+  language: null,
   category: categories[n % categories.length],
   topicCount: 3,
   publishedAt: '2026-11-01T10:00:00.000Z',
@@ -111,6 +112,7 @@ const creatorCourse = (n: number, status: 'draft' | 'generating' | 'failed' | 'r
   title: `Creator course ${n}`,
   idea: `Idea number ${n}`,
   level: 'beginner',
+  language: null,
   category: categories[0],
   status,
   topicCount: 3,
@@ -174,6 +176,7 @@ const readyTopic = (n: number, status: 'ready' | 'pending' | 'failed', quiz: 're
           { type: 'key_idea', text: 'A key idea worth remembering.' },
         ]
       : [],
+  lessonParts: null,
   quiz: quiz && { status: quiz, questions: quiz === 'ready' ? quizQuestions : [] },
 });
 

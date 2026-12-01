@@ -1,4 +1,4 @@
-import type { Level, Section } from '@coursegen/shared';
+import type { ContentLanguage, Level, Section } from '@coursegen/shared';
 import { DATA_RULE, escapeForPrompt, tagged, writingRules } from './common';
 
 export const PROMPT_VERSION = 'topic-quiz.v1';
@@ -7,12 +7,13 @@ export function buildTopicQuizPrompt(input: {
   courseTitle: string;
   level: Level;
   category?: string;
+  language?: ContentLanguage | null;
   topicTitle: string;
   sections: Section[];
 }): string {
-  const lesson = input.sections.map((section) => section.text).join('\n\n');
+  const lesson = input.sections.map((section) => (section.type === 'code' ? section.code : section.text)).join('\n\n');
   const rules = input.category
-    ? writingRules(input.level, input.category)
+    ? writingRules(input.level, input.category, input.language ?? null)
     : [`Audience: ${input.level} learners.`, 'Write in the same language as the lesson.', 'Use plain text only: no HTML, no markdown, no links.'].join('\n');
   return [
     'You write a short quiz that checks what a learner understood from one lesson of an online course.',

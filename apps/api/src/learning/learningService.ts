@@ -75,6 +75,7 @@ const courseFields = (course: PublishedCourse) => ({
   id: course.id,
   title: course.title,
   level: course.level,
+  language: course.language,
   category: course.category,
   topicCount: course.topicCount,
   publishedAt: course.publishedAt.toISOString(),

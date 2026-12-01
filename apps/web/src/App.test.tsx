@@ -102,6 +102,7 @@ describe('routing', () => {
             title: 'Volcanoes 101',
             idea: 'Teach me about volcanoes',
             level: 'beginner',
+            language: null,
             category: { id: '00000000-0000-4000-8000-0000000000c1', name: 'Science', icon: '🔬' },
             status: 'generating',
             topicCount: 3,

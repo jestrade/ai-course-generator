@@ -17,6 +17,7 @@ function detail(overrides: Partial<CourseDetailDto> = {}): CourseDetailDto {
     title: 'Volcanoes 101',
     idea: 'Teach me about volcanoes',
     level: 'beginner',
+    language: null,
     category: SCIENCE,
     status: 'draft',
     topicCount: 3,

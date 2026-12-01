@@ -75,18 +75,30 @@ function Preview({ topics }: { topics: Topic[] }) {
         <details key={topic.id} className="card gen__details">
           <summary>{topic.title}</summary>
           <div className="gen__sections">
-            {topic.sections.map((section, index) =>
-              section.type === 'key_idea' ? (
-                <div key={index} className="gen__idea">
-                  <span aria-hidden="true">💡</span>
-                  <p>{section.text}</p>
-                </div>
-              ) : (
+            {topic.sections.map((section, index) => {
+              // Interim rendering as plain React text; the full lesson rendering comes with the reader work.
+              if (section.type === 'key_idea') {
+                return (
+                  <div key={index} className="gen__idea">
+                    <span aria-hidden="true">💡</span>
+                    <p>{section.text}</p>
+                  </div>
+                );
+              }
+              if (section.type === 'heading') return <h4 key={index}>{section.text}</h4>;
+              if (section.type === 'code') {
+                return (
+                  <pre key={index}>
+                    <code>{section.code}</code>
+                  </pre>
+                );
+              }
+              return (
                 <p key={index} className="gen__text">
                   {section.text}
                 </p>
-              ),
-            )}
+              );
+            })}
           </div>
           {topic.quiz?.status === 'ready' && topic.quiz.questions.length > 0 && (
             <QuizPreview questions={topic.quiz.questions} />

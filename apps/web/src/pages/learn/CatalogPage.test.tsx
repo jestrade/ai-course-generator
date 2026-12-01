@@ -14,6 +14,7 @@ const MUSIC: CategoryDto = { id: '00000000-0000-4000-8000-0000000000c2', name: '
 function course(overrides: Partial<CatalogCourseDto> & { id: string; title: string }): CatalogCourseDto {
   return {
     level: 'beginner',
+    language: null,
     category: COOKING,
     topicCount: 4,
     publishedAt: '2026-11-01T10:00:00.000Z',

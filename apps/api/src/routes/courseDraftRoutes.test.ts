@@ -43,6 +43,54 @@ async function startCourse(app: FastifyInstance, deps: AppDeps, cookies: { sid: 
   });
 }
 
+describe('POST /api/courses language', () => {
+  it('stores the chosen language, writes the prompt in it and returns it', async () => {
+    const { app, deps, llm } = setup();
+    const { cookies } = await signInAs(deps, 'creator');
+    llm.reply(outline());
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/courses',
+      cookies,
+      payload: { idea: 'Diseno UX', level: 'beginner', categoryId: await categoryId(deps), language: 'es' },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().language).toBe('es');
+    expect(llm.prompts[0]).toContain('Write everything in Spanish.');
+    const again = await app.inject({ method: 'GET', url: `/api/courses/${res.json().id}`, cookies });
+    expect(again.json().language).toBe('es');
+  });
+
+  it('defaults to English', async () => {
+    const { app, deps, llm } = setup();
+    const { cookies } = await signInAs(deps, 'creator');
+    llm.reply(outline());
+    const res = await startCourse(app, deps, cookies);
+    expect(res.json().language).toBe('en');
+    expect(llm.prompts[0]).toContain('Write everything in English.');
+  });
+
+  it('keeps the language in later refinements', async () => {
+    const { app, deps, llm } = setup();
+    const { cookies } = await signInAs(deps, 'creator');
+    llm.reply(outline());
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/courses',
+      cookies,
+      payload: { idea: 'Diseno UX', level: 'beginner', categoryId: await categoryId(deps), language: 'es' },
+    });
+    llm.reply({ ...outline('Nuevo'), reply: 'Hecho' });
+    await app.inject({
+      method: 'POST',
+      url: `/api/courses/${created.json().id}/messages`,
+      cookies,
+      payload: { content: 'Shorter' },
+    });
+    expect(llm.prompts[1]).toContain('Write everything in Spanish.');
+  });
+});
+
 describe('GET /api/categories', () => {
   it('lists categories for any signed-in user', async () => {
     const { app, deps } = setup();

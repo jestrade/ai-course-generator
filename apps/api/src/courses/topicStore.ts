@@ -1,4 +1,4 @@
-import type { CourseStatus, Level, Section, TopicDto } from '@coursegen/shared';
+import type { ContentLanguage, CourseStatus, Level, Section, TopicDto } from '@coursegen/shared';
 import { isUuid } from '../db/ids';
 import type { Pool } from '../db/pool';
 import { withTransaction } from '../db/transaction';
@@ -6,7 +6,7 @@ import { withTransaction } from '../db/transaction';
 export interface TopicWithCourse {
   topic: TopicDto & { courseId: string };
   /** `generation` is the course's retry count: jobs from an earlier run carry an older number. */
-  course: { id: string; status: CourseStatus; generation: number; title: string | null; level: Level; categoryName: string };
+  course: { id: string; status: CourseStatus; generation: number; title: string | null; level: Level; language: ContentLanguage | null; categoryName: string };
   allTopicTitles: string[];
 }
 
@@ -23,11 +23,16 @@ export interface TopicStore {
 
 const topicColumns = 't.id, t.position, t.title, t.summary, t.status, t.sections';
 
+// The stored outline is `{ parts: [...], needsCode }`; progress is parts written over parts planned.
+const lessonPartsColumn = `case when t.outline is null then null
+       else json_build_object('done', jsonb_array_length(t.parts), 'total', jsonb_array_length(t.outline->'parts')) end
+       as "lessonParts"`;
+
 export function createTopicStore(pool: Pool): TopicStore {
   return {
     async listForCourse(courseId) {
       const { rows } = await pool.query<Omit<TopicDto, 'quiz'> & { quiz: TopicDto['quiz'] }>(
-        `select ${topicColumns},
+        `select ${topicColumns}, ${lessonPartsColumn},
                 case when q.topic_id is null then null
                      else json_build_object('status', q.status, 'questions', q.questions) end as quiz
          from topics t
@@ -47,12 +52,13 @@ export function createTopicStore(pool: Pool): TopicStore {
           generation: number;
           courseTitle: string | null;
           level: Level;
+          language: ContentLanguage | null;
           categoryName: string;
           allTopicTitles: string[];
         }
       >(
         `select ${topicColumns}, t.course_id as "courseId",
-                c.status as "courseStatus", c.retry_count as "generation", c.title as "courseTitle", c.level, k.name as "categoryName",
+                c.status as "courseStatus", c.retry_count as "generation", c.title as "courseTitle", c.level, c.language, k.name as "categoryName",
                 (select array_agg(o.title order by o.position) from topics o where o.course_id = c.id)
                   as "allTopicTitles"
          from topics t
@@ -73,6 +79,7 @@ export function createTopicStore(pool: Pool): TopicStore {
           status: row.status,
           sections: row.sections,
           quiz: null,
+          lessonParts: null,
         },
         course: {
           id: row.courseId,
@@ -80,6 +87,7 @@ export function createTopicStore(pool: Pool): TopicStore {
           generation: row.generation,
           title: row.courseTitle,
           level: row.level,
+          language: row.language,
           categoryName: row.categoryName,
         },
         allTopicTitles: row.allTopicTitles,

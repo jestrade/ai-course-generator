@@ -1,4 +1,4 @@
-import type { Level, TopicProposal } from '@coursegen/shared';
+import type { ContentLanguage, Level, TopicProposal } from '@coursegen/shared';
 import { z } from 'zod';
 import { DATA_RULE, escapeForPrompt, tagged, writingRules } from './common';
 import { courseProposalSchema } from './courseProposal.v1';
@@ -14,6 +14,7 @@ export function buildCourseRefinementPrompt(input: {
   idea: string;
   level: Level;
   category: string;
+  language: ContentLanguage | null;
   title: string;
   topics: TopicProposal[];
   history: { role: 'user' | 'assistant'; content: string }[];
@@ -30,7 +31,7 @@ export function buildCourseRefinementPrompt(input: {
     'You help a course creator refine a course outline.',
     'Apply the creator\'s new message to the current outline. Keep what they did not ask to change.',
     'Return the full updated title and topic list (3 to 10 topics) and a short reply telling the creator what you changed.',
-    writingRules(input.level, input.category),
+    writingRules(input.level, input.category, input.language),
     DATA_RULE,
     tagged('idea', input.idea),
     `Current title: ${escapeForPrompt(input.title)}`,

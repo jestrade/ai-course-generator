@@ -62,6 +62,7 @@ const COURSE: LearnerCourseDto = {
   id: COURSE_ID,
   title: 'Pasta basics',
   level: 'beginner',
+  language: null,
   category: { id: '00000000-0000-4000-8000-0000000000c1', name: 'Cooking', icon: '🍳' },
   topicCount: 3,
   publishedAt: '2026-11-01T10:00:00.000Z',

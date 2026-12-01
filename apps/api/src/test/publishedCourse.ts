@@ -1,4 +1,4 @@
-import type { CourseStatus, Level, QuizQuestion, Section } from '@coursegen/shared';
+import type { ContentLanguage, CourseStatus, Level, QuizQuestion, Section } from '@coursegen/shared';
 import { createCategoryStore } from '../courses/categoryStore';
 import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
@@ -26,6 +26,7 @@ export async function createCourseFixture(
     creatorSub?: string;
     title?: string;
     level?: Level;
+    language?: ContentLanguage | null;
     categoryName?: string;
     topicCount?: number;
     sectionsPerTopic?: number;
@@ -52,6 +53,7 @@ export async function createCourseFixture(
     creatorId: creator.id,
     idea: `Idea for ${opts.title ?? 'a course'}`,
     level: opts.level ?? 'beginner',
+    language: opts.language ?? null,
     categoryId: category.id,
     title: opts.title ?? 'Fixture course',
     draftTopics: Array.from({ length: topicCount }, (_, i) => ({ title: `Topic ${i + 1}`, summary: `About ${i + 1}` })),

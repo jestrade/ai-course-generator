@@ -46,7 +46,7 @@ export function NewCoursePage() {
       return;
     }
     setError(null);
-    start.mutate({ idea: trimmed, level, categoryId });
+    start.mutate({ idea: trimmed, level, categoryId, language: 'en' });
   }
 
   return (

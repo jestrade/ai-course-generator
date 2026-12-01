@@ -12,7 +12,7 @@ import {
   quizResultDtoSchema,
   rewardsDtoSchema,
   type CatalogQuery,
-  type CreateCourseInput,
+  type CreateCourseRequest,
 } from '@coursegen/shared';
 import { z } from 'zod';
 import { apiFetch } from './client';
@@ -54,7 +54,7 @@ export const getCreatorCourses = () =>
   apiFetch('/api/creator/courses', z.array(courseSummaryDtoSchema));
 export const getCreatorCourse = (id: string) =>
   apiFetch(`/api/courses/${id}`, courseDetailDtoSchema);
-export const startCourse = (input: CreateCourseInput) =>
+export const startCourse = (input: CreateCourseRequest) =>
   apiFetch('/api/courses', courseDetailDtoSchema, post(input));
 export const sendMessage = (id: string, content: string) =>
   apiFetch(`/api/courses/${id}/messages`, courseDetailDtoSchema, post({ content }));

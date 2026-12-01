@@ -42,6 +42,22 @@ async function generatingCourse() {
   return { courseId: id, topicIds, creatorId: me.id };
 }
 
+describe('topics.listForCourse lessonParts', () => {
+  it('is null without an outline and counts written over planned parts with one', async () => {
+    const { courseId, topicIds } = await generatingCourse();
+    expect((await topics.listForCourse(courseId)).map((t) => t.lessonParts)).toEqual([null, null, null]);
+
+    await db.pool.query(`update topics set outline = $2, parts = $3 where id = $1`, [
+      topicIds[0],
+      JSON.stringify({ parts: [{}, {}, {}, {}], needsCode: false }),
+      JSON.stringify([{}, {}]),
+    ]);
+    const list = await topics.listForCourse(courseId);
+    expect(list[0]!.lessonParts).toEqual({ done: 2, total: 4 });
+    expect(list[1]!.lessonParts).toBeNull();
+  });
+});
+
 describe('courses.startGeneration', () => {
   it('moves the draft to generating and creates pending topics numbered 1..n', async () => {
     const { courseId, topicIds, creatorId } = await generatingCourse();

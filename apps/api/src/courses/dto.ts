@@ -14,6 +14,7 @@ export function toCourseSummaryDto(row: CourseRow): CourseSummaryDto {
     title: row.title,
     idea: row.idea,
     level: row.level,
+    language: row.language,
     category: row.category,
     status: row.status,
     topicCount: row.topicCount,

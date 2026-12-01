@@ -2,6 +2,7 @@ import {
   canTransition,
   type CategoryDto,
   type ChatMessageDto,
+  type ContentLanguage,
   type CourseStatus,
   type Level,
   type TopicProposal,
@@ -19,6 +20,7 @@ export interface CourseRow {
   idea: string;
   title: string | null;
   level: Level;
+  language: ContentLanguage | null;
   category: CategoryDto;
   status: CourseStatus;
   draftTopics: TopicProposal[];
@@ -58,6 +60,8 @@ export interface CourseStore {
     creatorId: string;
     idea: string;
     level: Level;
+    /** Omitted for courses without a chosen language. */
+    language?: ContentLanguage | null;
     categoryId: string;
     title: string;
     draftTopics: TopicProposal[];
@@ -92,7 +96,7 @@ export interface CourseStore {
 export const MIN_TOPICS_TO_CONFIRM = 3;
 
 const selectCourse = `
-  select c.id, c.creator_id as "creatorId", c.idea, c.title, c.level, c.status,
+  select c.id, c.creator_id as "creatorId", c.idea, c.title, c.level, c.language, c.status,
          c.draft_topics as "draftTopics", c.proposing_since as "proposingSince", c.error,
          c.retry_count as "retryCount", c.created_at as "createdAt", c.published_at as "publishedAt",
          json_build_object('id', k.id, 'name', k.name, 'icon', k.icon) as category,
@@ -105,9 +109,17 @@ export function createCourseStore(pool: Pool): CourseStore {
     createDraft(input) {
       return withTransaction(pool, async (client) => {
         const { rows } = await client.query<{ id: string }>(
-          `insert into courses (creator_id, idea, level, category_id, title, draft_topics)
-           values ($1, $2, $3, $4, $5, $6) returning id`,
-          [input.creatorId, input.idea, input.level, input.categoryId, input.title, JSON.stringify(input.draftTopics)],
+          `insert into courses (creator_id, idea, level, language, category_id, title, draft_topics)
+           values ($1, $2, $3, $4, $5, $6, $7) returning id`,
+          [
+            input.creatorId,
+            input.idea,
+            input.level,
+            input.language ?? null,
+            input.categoryId,
+            input.title,
+            JSON.stringify(input.draftTopics),
+          ],
         );
         const id = rows[0]!.id;
         await client.query(`insert into chat_messages (course_id, role, content) values ($1, 'assistant', $2)`, [

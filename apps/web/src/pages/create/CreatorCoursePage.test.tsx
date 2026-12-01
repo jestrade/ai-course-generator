@@ -20,6 +20,7 @@ function topic(position: number, status: 'pending' | 'ready' | 'failed') {
     status,
     sections: status === 'ready' ? [{ type: 'text' as const, text: `Body ${position}` }] : [],
     quiz: null,
+    lessonParts: null,
   };
 }
 
@@ -29,6 +30,7 @@ function detail(overrides: Partial<CourseDetailDto> = {}): CourseDetailDto {
     title: 'Volcanoes 101',
     idea: 'Teach me about volcanoes',
     level: 'beginner',
+    language: null,
     category: SCIENCE,
     status: 'generating',
     topicCount: 3,

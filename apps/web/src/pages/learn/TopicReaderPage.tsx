@@ -18,6 +18,15 @@ function Section({ section }: { section: LearnerTopicDto['sections'][number] }) 
       </div>
     );
   }
+  // Interim rendering as plain React text; the full lesson rendering comes with the reader work.
+  if (section.type === 'heading') return <h3>{section.text}</h3>;
+  if (section.type === 'code') {
+    return (
+      <pre>
+        <code>{section.code}</code>
+      </pre>
+    );
+  }
   return <p className="reader__text">{section.text}</p>;
 }
 

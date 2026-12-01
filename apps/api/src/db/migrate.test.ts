@@ -20,6 +20,20 @@ describe('withTestDb', () => {
 });
 
 describe('schema', () => {
+  it('rejects a course language outside en and es', async () => {
+    const { rows } = await insertUser('s1', 'a@x.com', 'creator');
+    const { rows: cats } = await db.pool.query('select id from categories limit 1');
+    const insert = (language: string | null) =>
+      db.pool.query(
+        `insert into courses (creator_id, idea, level, category_id, language)
+         values ($1, 'idea', 'beginner', $2, $3)`,
+        [rows[0].id, cats[0].id, language],
+      );
+    await expect(insert('fr')).rejects.toThrow();
+    await insert('es');
+    await insert(null);
+  });
+
   it('rejects a role outside student, creator, admin', async () => {
     await expect(insertUser('s1', 'a@x.com', 'owner')).rejects.toThrow();
   });
