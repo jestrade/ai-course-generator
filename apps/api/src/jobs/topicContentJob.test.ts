@@ -250,6 +250,40 @@ describe('topic content job', () => {
     expect(row.rows[0].error).toBe(TOPICS_FAILED_MESSAGE);
   });
 
+  it('a stale job failing on its last attempt leaves the current run alone and still rethrows', async () => {
+    const { courseId, topicIds, status } = await generatingCourse();
+    const { llm, handle } = handlerWith();
+    llm.fail(new AiGenerationError('stale failure'), 50);
+
+    const running = handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: true });
+    const settled = expect(running).rejects.toBeInstanceOf(AiGenerationError);
+    // While the run-0 call is in flight, the course fails and the creator retries (run 1).
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await courses.transition(courseId, ['generating'], 'failed');
+    await courses.transition(courseId, ['failed'], 'generating', { incrementRetry: true });
+    await settled;
+
+    expect((await topics.listForCourse(courseId))[0]?.status).toBe('pending');
+    expect(await status()).toBe('generating');
+  });
+
+  it('rethrows the original error without marking anything when the re-read itself fails', async () => {
+    const { courseId, topicIds, status } = await generatingCourse();
+    let reads = 0;
+    const flaky: TopicStore = {
+      ...topics,
+      findWithCourse: async (id) => {
+        if (++reads > 1) throw new Error('db down');
+        return topics.findWithCourse(id);
+      },
+    };
+    const { llm, handle } = handlerWith(createScriptedLlm(), flaky);
+    llm.fail(new AiGenerationError('original'));
+    await expect(handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: true })).rejects.toThrow('original');
+    expect((await topics.listForCourse(courseId))[0]?.status).toBe('pending');
+    expect(await status()).toBe('generating');
+  });
+
   it('completes a course without quizzes exactly once when the last two topics finish in parallel', async () => {
     const { topicIds, status } = await generatingCourse({ withoutQuizzes: true });
     const { llm, handle } = handlerWith();

@@ -100,10 +100,27 @@ export function createTopicContentHandler(deps: {
     await topics.savePart(topic.id, partIndex, part.sections);
   }
 
-  return async ({ topicId, generation, isLastAttempt }) => {
-    let found: TopicWithCourse | null = null;
+  /**
+   * Fails the topic and its course after the last attempt, but only while the job still belongs to
+   * the course's current run; a stale job must not fail a run it no longer owns. If the re-read
+   * itself fails nothing is marked, and the stall sweeper recovers the course later.
+   */
+  async function failIfStillCurrent(topicId: string, generation: number): Promise<void> {
+    let latest: TopicWithCourse | null;
     try {
-      found = await topics.findWithCourse(topicId);
+      latest = await topics.findWithCourse(topicId);
+    } catch (readError) {
+      deps.log?.warn({ err: readError, topicId }, 'Could not re-read the topic to fail it');
+      return;
+    }
+    if (!isCurrent(latest, generation)) return;
+    await topics.markFailed(topicId);
+    await courses.transition(latest.course.id, ['generating'], 'failed', { error: TOPICS_FAILED_MESSAGE });
+  }
+
+  return async ({ topicId, generation, isLastAttempt }) => {
+    try {
+      let found = await topics.findWithCourse(topicId);
       if (!isCurrent(found, generation)) return;
       let roundsWithoutProgress = 0;
       for (;;) {
@@ -130,12 +147,8 @@ export function createTopicContentHandler(deps: {
       }
     } catch (error) {
       deps.log?.warn({ err: error, topicId, isLastAttempt }, 'Topic generation failed');
-      // Without `found` (the lookup itself failed) the stall sweeper recovers the course later.
       // The stored outline and parts stay, so a course retry resumes from them.
-      if (isLastAttempt && found) {
-        await topics.markFailed(topicId);
-        await courses.transition(found.course.id, ['generating'], 'failed', { error: TOPICS_FAILED_MESSAGE });
-      }
+      if (isLastAttempt) await failIfStillCurrent(topicId, generation);
       throw error;
     }
   };
