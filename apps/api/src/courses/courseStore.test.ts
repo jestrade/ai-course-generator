@@ -103,12 +103,12 @@ describe('chat proposals', () => {
     expect(slot?.course).toMatchObject({ id, title: 'Intro to UX', draftTopics: topics });
   });
 
-  it('treats an update older than 5 minutes as stale', async () => {
+  it('treats an update older than 10 minutes as stale', async () => {
     const me = await creator();
     const id = await draftFor(me.id);
     const t0 = new Date();
     await courses.beginProposal(id, t0);
-    expect(await courses.beginProposal(id, minutes(t0, 6))).not.toBeNull();
+    expect(await courses.beginProposal(id, minutes(t0, 11))).not.toBeNull();
   });
 
   it('refuses to start an update on a course that is not a draft', async () => {
@@ -123,7 +123,7 @@ describe('chat proposals', () => {
     const id = await draftFor(me.id);
     const t0 = new Date();
     const late = (await courses.beginProposal(id, t0))!;
-    const current = (await courses.beginProposal(id, minutes(t0, 6)))!;
+    const current = (await courses.beginProposal(id, minutes(t0, 11)))!;
 
     const written = await courses.finishProposal(id, late.token, {
       userMessage: 'old',
@@ -144,7 +144,7 @@ describe('chat proposals', () => {
     const id = await draftFor(me.id);
     const t0 = new Date();
     const late = (await courses.beginProposal(id, t0))!;
-    const current = (await courses.beginProposal(id, minutes(t0, 6)))!;
+    const current = (await courses.beginProposal(id, minutes(t0, 11)))!;
     await courses.finishProposal(id, late.token, null);
     expect((await courses.findForCreator(id, me.id))?.proposingSince).toEqual(current.token);
   });

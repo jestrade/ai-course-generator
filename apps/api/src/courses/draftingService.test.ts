@@ -84,7 +84,7 @@ describe('drafting service concurrency', () => {
       ...real,
       async finishProposal(courseId, token, result) {
         // A newer request took the slot after this one's lock went stale.
-        await real.beginProposal(courseId, new Date(Date.now() + 6 * 60_000));
+        await real.beginProposal(courseId, new Date(Date.now() + 11 * 60_000));
         return real.finishProposal(courseId, token, result);
       },
     };
@@ -93,5 +93,18 @@ describe('drafting service concurrency', () => {
 
     await expect(service.sendMessage(creatorId, id, 'mine')).rejects.toBeInstanceOf(UpdateInProgressError);
     expect((await real.findForCreator(id, creatorId))?.title).toBe('Version 1');
+  });
+
+  it('asks for interactive priority on start and on every chat message', async () => {
+    const { creatorId, id } = await draft();
+    const { llm, service } = serviceWith(real);
+    const [category] = await categories.list();
+    llm.reply({ title: 'T', topics: outline('s'), reply: 'hi' });
+    llm.reply({ title: 'T2', topics: outline('m'), reply: 'ok' });
+
+    await service.start(creatorId, { idea: 'Another idea', level: 'beginner', categoryId: category!.id, language: 'en' });
+    await service.sendMessage(creatorId, id, 'change it');
+
+    expect(llm.options).toEqual([{ priority: 'interactive' }, { priority: 'interactive' }]);
   });
 });

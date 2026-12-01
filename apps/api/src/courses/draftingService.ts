@@ -46,6 +46,7 @@ export function createDraftingService(deps: {
           language: input.language,
         }),
         courseProposalSchema,
+        { priority: 'interactive' },
       );
       return courses.createDraft({
         creatorId,
@@ -87,6 +88,7 @@ export function createDraftingService(deps: {
             message: content,
           }),
           courseRefinementSchema,
+          { priority: 'interactive' },
         );
         written = await courses.finishProposal(courseId, slot.token, {
           userMessage: content,

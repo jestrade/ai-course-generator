@@ -1,11 +1,17 @@
 import type { z } from 'zod';
 
+/** Who is waiting on the call: a creator in a chat ('interactive') or a background job. */
+export interface GenerateOptions {
+  /** Default 'background'. Providers may ignore it; the serializing wrapper uses it to order calls. */
+  priority?: 'interactive' | 'background';
+}
+
 export interface LlmProvider {
   readonly name: 'gemini' | 'ollama' | 'none';
   /** False for the "no AI configured" provider; the UI uses it to show a notice. */
   readonly available: boolean;
   /** Returns JSON that already passed `schema`, or throws. Never returns unvalidated data. */
-  generateStructured<T>(prompt: string, schema: z.ZodType<T>): Promise<T>;
+  generateStructured<T>(prompt: string, schema: z.ZodType<T>, options?: GenerateOptions): Promise<T>;
 }
 
 /** The app runs without AI; callers that need it get this error. */

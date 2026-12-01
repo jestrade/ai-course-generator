@@ -12,7 +12,7 @@ import type { Pool } from '../db/pool';
 import { withTransaction } from '../db/transaction';
 
 /** A chat update older than this is treated as abandoned (for example after a crash). */
-export const PROPOSAL_STALE_MS = 5 * 60 * 1000;
+export const PROPOSAL_STALE_MS = 10 * 60 * 1000;
 
 export interface CourseRow {
   id: string;

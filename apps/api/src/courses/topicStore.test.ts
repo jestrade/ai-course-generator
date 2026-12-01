@@ -94,8 +94,8 @@ describe('courses.startGeneration', () => {
     await courses.beginProposal(id, now);
     expect(await courses.startGeneration(id, now)).toBeNull();
     expect(await topics.listForCourse(id)).toHaveLength(0);
-    // ...but a stale update (older than 5 minutes) no longer blocks confirm.
-    expect(await courses.startGeneration(id, new Date(now.getTime() + 6 * 60_000))).toHaveLength(3);
+    // ...but a stale update (older than 10 minutes) no longer blocks confirm.
+    expect(await courses.startGeneration(id, new Date(now.getTime() + 11 * 60_000))).toHaveLength(3);
   });
 });
 

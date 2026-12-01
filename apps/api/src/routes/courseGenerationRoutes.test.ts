@@ -75,9 +75,9 @@ describe('POST /api/courses/:id/confirm', () => {
     expect(queue.enqueued).toEqual([]);
   });
 
-  it('confirms once a chat update has been stuck for more than 5 minutes', async () => {
+  it('confirms once a chat update has been stuck for more than 10 minutes', async () => {
     const { post, deps, id } = await draftCourse();
-    await deps.courses.beginProposal(id, new Date(Date.now() - 6 * 60_000));
+    await deps.courses.beginProposal(id, new Date(Date.now() - 11 * 60_000));
     expect((await post('confirm')).statusCode).toBe(202);
   });
 
