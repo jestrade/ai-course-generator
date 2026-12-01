@@ -1,5 +1,7 @@
 # AI Course Generator: Visual Design
 
+> **Superseded (colours and shadows).** The Playful colours and the solid 3D button shadows in this document are replaced by the Educational Flow palette and flat Material controls in `2026-11-30-material-palette-design.md`. The rest of this document (intent, roles, screens, layout) still applies.
+
 Status: draft for approval. Scope: visual design only. Technical design and implementation come next.
 
 ## Intent
