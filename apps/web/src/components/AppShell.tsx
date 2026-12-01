@@ -48,15 +48,16 @@ export function AppShell() {
         <Link to="/profile" className="shell__profile" aria-label="Profile">
           👤
         </Link>
+        {/* Inside the header: a second row of the sticky top bar on desktop, a fixed bottom bar on mobile. */}
+        <nav className="shell__nav" aria-label="Main">
+          {navFor(user.role).map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/learn'} className="shell__link">
+              <span aria-hidden="true">{item.icon}</span>
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
       </header>
-      <nav className="shell__nav" aria-label="Main">
-        {navFor(user.role).map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/learn'} className="shell__link">
-            <span aria-hidden="true">{item.icon}</span>
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-      </nav>
       <main className="shell__main">
         <Outlet />
       </main>
