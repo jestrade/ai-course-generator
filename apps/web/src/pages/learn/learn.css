@@ -460,7 +460,7 @@
   color: var(--text);
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
   overflow-wrap: anywhere;
   cursor: pointer;

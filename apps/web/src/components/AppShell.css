@@ -91,7 +91,8 @@
     z-index: 10;
     justify-content: space-around;
     background: var(--surface);
-    box-shadow: 0 -3px 0 var(--border);
+    box-shadow: 0 -1px 3px rgba(27, 35, 40, 0.12);
+    border-top: 1px solid var(--border);
     padding: 6px 4px;
   }
   .shell__link {

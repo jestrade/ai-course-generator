@@ -51,7 +51,7 @@
 .ui-toast {
   background: var(--text);
   color: #fff;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   padding: 10px 16px;
   max-width: 100%;
   overflow-wrap: anywhere;

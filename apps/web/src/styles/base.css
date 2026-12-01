@@ -39,15 +39,37 @@ body {
   box-shadow: var(--shadow-button);
 }
 
+.btn:hover {
+  background: var(--primary-dark);
+}
+
+.btn:active {
+  background: var(--primary-dark);
+  filter: brightness(0.92);
+}
+
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
 }
 
+.btn:disabled:hover {
+  background: var(--primary);
+  filter: none;
+}
+
 .btn--confirm {
   background: var(--confirm);
-  box-shadow: 0 3px 0 var(--confirm-dark);
+}
+
+.btn--confirm:hover,
+.btn--confirm:active {
+  background: var(--confirm-dark);
+}
+
+.btn--confirm:disabled:hover {
+  background: var(--confirm);
 }
 
 .btn:focus-visible,
@@ -60,15 +82,31 @@ select:focus-visible {
 }
 
 .btn-secondary {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-card);
-  border: 2px solid var(--border);
+  background: transparent;
+  color: var(--primary);
+  box-shadow: none;
+  border: 1px solid var(--primary);
+}
+
+.btn-secondary:hover {
+  background: var(--track);
+  color: var(--primary-dark);
+}
+
+.btn-secondary:active {
+  background: var(--track);
+  filter: brightness(0.95);
+}
+
+.btn-secondary:disabled:hover {
+  background: transparent;
+  color: var(--primary);
+  filter: none;
 }
 
 .alert {
   background: #fee2e2;
   color: #991b1b;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   padding: 10px 14px;
 }
