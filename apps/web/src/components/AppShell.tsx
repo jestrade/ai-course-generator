@@ -38,7 +38,7 @@ export function AppShell() {
     <div className="shell">
       <header className="shell__top">
         <Link to="/" className="shell__brand">
-          🚀 Learnly
+          🚀 skɪlUp
         </Link>
         {rewards.data && (
           <span className="shell__stars" aria-label={`${rewards.data.stars} stars`}>

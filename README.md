@@ -1,4 +1,4 @@
-# Learnly: AI Course Generator
+# skɪlUp: AI Course Generator
 
 Creators describe a course idea, an AI model proposes a title and topics, the creator refines the outline by chat, and the app generates every topic's lesson in the background. Students browse a public catalog by level and category, read topics in order, track their progress, and earn stars and badges.
 

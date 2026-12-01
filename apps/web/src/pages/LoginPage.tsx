@@ -19,7 +19,7 @@ export function LoginPage() {
       <div style={{ fontSize: 56 }} aria-hidden="true">
         🚀
       </div>
-      <h1 style={{ margin: '8px 0 4px' }}>Learnly</h1>
+      <h1 style={{ margin: '8px 0 4px' }}>skɪlUp</h1>
       <p style={{ color: 'var(--text-muted)', marginBottom: 24 }}>
         Learn something new, one topic at a time.
       </p>
