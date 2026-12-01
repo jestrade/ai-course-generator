@@ -1,7 +1,10 @@
 export type AiConfig =
   | { provider: 'none' }
   | { provider: 'gemini'; apiKey: string; model: string }
-  | { provider: 'ollama'; baseUrl: string; model: string };
+  | { provider: 'ollama'; baseUrl: string; model: string; numCtx: number; keepAlive: string };
+
+const DEFAULT_OLLAMA_NUM_CTX = 8192;
+const DEFAULT_OLLAMA_KEEP_ALIVE = '30m';
 
 type Raw = Record<string, string | undefined>;
 
@@ -20,6 +23,9 @@ export function loadAiConfig(raw: Raw): AiConfig {
   const geminiModel = read('GEMINI_MODEL');
   const ollamaUrl = read('OLLAMA_BASE_URL');
   const ollamaModel = read('OLLAMA_MODEL');
+  const numCtxRaw = read('OLLAMA_NUM_CTX');
+  const keepAlive = read('OLLAMA_KEEP_ALIVE') ?? DEFAULT_OLLAMA_KEEP_ALIVE;
+  const numCtx = numCtxRaw === undefined ? DEFAULT_OLLAMA_NUM_CTX : Number(numCtxRaw);
   const geminiOn = geminiKey !== undefined;
   const ollamaOn = ollamaUrl !== undefined;
 
@@ -32,6 +38,9 @@ export function loadAiConfig(raw: Raw): AiConfig {
   if (ollamaOn && !ollamaModel) problems.push('OLLAMA_MODEL: required when OLLAMA_BASE_URL is set');
   if (ollamaOn && !isPlainHttpUrl(ollamaUrl)) {
     problems.push('OLLAMA_BASE_URL: must be a valid http(s) URL without credentials');
+  }
+  if (!Number.isInteger(numCtx) || numCtx <= 0) {
+    problems.push('OLLAMA_NUM_CTX: must be a positive whole number');
   }
   if (explicit === 'gemini' && !geminiOn) {
     problems.push('GEMINI_API_KEY: required when AI_PROVIDER=gemini');
@@ -47,7 +56,7 @@ export function loadAiConfig(raw: Raw): AiConfig {
   const provider = explicit ?? (geminiOn ? 'gemini' : ollamaOn ? 'ollama' : 'none');
   if (provider === 'gemini') return { provider, apiKey: geminiKey!, model: geminiModel! };
   if (provider === 'ollama') {
-    return { provider, baseUrl: ollamaUrl!.replace(/\/+$/, ''), model: ollamaModel! };
+    return { provider, baseUrl: ollamaUrl!.replace(/\/+$/, ''), model: ollamaModel!, numCtx, keepAlive };
   }
   return { provider: 'none' };
 }

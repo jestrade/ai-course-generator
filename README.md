@@ -42,7 +42,7 @@ Requirements: Node.js 22 or newer, and PostgreSQL 17 or newer (Docker is the eas
    - `SESSION_SECRET`: any random string of at least 32 characters.
    - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: an OAuth client from Google Cloud with the authorized redirect URI `http://localhost:5173/auth/google/callback`.
    - `ADMIN_EMAILS`: your Google email, so you start as an admin.
-   - AI (optional): `GEMINI_API_KEY` + `GEMINI_MODEL`, or `OLLAMA_BASE_URL` + `OLLAMA_MODEL`. See [docs/ai-providers.md](docs/ai-providers.md).
+   - AI (optional): `GEMINI_API_KEY` + `GEMINI_MODEL`, or `OLLAMA_BASE_URL` + `OLLAMA_MODEL`. Optional Ollama tuning: `OLLAMA_NUM_CTX` (context tokens, default `8192`) and `OLLAMA_KEEP_ALIVE` (default `30m`). See [docs/ai-providers.md](docs/ai-providers.md).
 
 4. Run the API and the web app together:
 

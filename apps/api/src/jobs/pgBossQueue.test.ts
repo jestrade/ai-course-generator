@@ -8,6 +8,7 @@ import { createCourseStore } from '../courses/courseStore';
 import { createTopicStore } from '../courses/topicStore';
 import { withTestDb } from '../db/testDb';
 import { createUserStore } from '../db/users';
+import { PgBoss } from 'pg-boss';
 import { createPgBossQueue, type PgBossQueue } from './pgBossQueue';
 import { createQuizStore } from '../quizzes/quizStore';
 import { createTopicContentHandler } from './topicContentJob';
@@ -119,6 +120,25 @@ const workers = (queue: PgBossQueue, llm: LlmProvider, onQuizJob?: (job: TopicQu
 };
 
 describe('pg-boss queue', () => {
+  it('gives the lesson queue a 30 minute expiry, also when it already existed', async () => {
+    const schema = newSchema();
+    const old = new PgBoss({ connectionString: databaseUrl, schema });
+    await old.start();
+    await old.createQueue('topic-content', { expireInSeconds: 60 });
+    await old.stop({ graceful: false });
+
+    const queue = await createPgBossQueue({ databaseUrl, schema });
+    stopQueue = () => queue.stop();
+
+    const check = new PgBoss({ connectionString: databaseUrl, schema });
+    await check.start();
+    try {
+      expect((await check.getQueue('topic-content'))?.expireInSeconds).toBe(1800);
+    } finally {
+      await check.stop({ graceful: false });
+    }
+  });
+
   it('runs a lesson job and then a quiz job per topic until the course is ready', async () => {
     const { topicIds, status } = await generatingCourse();
     const queue = await createPgBossQueue({ databaseUrl, schema: newSchema() });

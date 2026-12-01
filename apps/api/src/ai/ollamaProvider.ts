@@ -6,11 +6,17 @@ import { generateValidated } from './structured';
 export interface OllamaOptions {
   baseUrl: string;
   model: string;
+  /** Context window in tokens; bounds the model's memory use. */
+  numCtx?: number;
+  /** How long Ollama keeps the model loaded after a call, e.g. `30m`. */
+  keepAlive?: string;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000;
+const DEFAULT_NUM_CTX = 8192;
+const DEFAULT_KEEP_ALIVE = '30m';
 
 /** Adapts Ollama's /api/chat structured-output mode to LlmProvider. */
 export function createOllamaProvider(options: OllamaOptions): LlmProvider {
@@ -34,6 +40,8 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
             model: options.model,
             stream: false,
             format: jsonSchema,
+            options: { num_ctx: options.numCtx ?? DEFAULT_NUM_CTX },
+            keep_alive: options.keepAlive ?? DEFAULT_KEEP_ALIVE,
             messages: [{ role: 'user', content }],
           },
           timeoutMs,

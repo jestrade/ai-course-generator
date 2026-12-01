@@ -14,7 +14,13 @@ export function createLlmProvider(ai: AiConfig, fetchImpl?: typeof fetch): LlmPr
       );
     case 'ollama':
       return createSerializedProvider(
-        createOllamaProvider({ baseUrl: ai.baseUrl, model: ai.model, fetch: fetchImpl }),
+        createOllamaProvider({
+          baseUrl: ai.baseUrl,
+          model: ai.model,
+          numCtx: ai.numCtx,
+          keepAlive: ai.keepAlive,
+          fetch: fetchImpl,
+        }),
       );
     case 'none':
       return createUnavailableProvider();

@@ -59,7 +59,7 @@ await queue.startWorkers(
     content: createTopicContentHandler({ topics, courses, quizzes, queue, llm, log: app.log }),
     quiz: createTopicQuizHandler({ quizzes, courses, llm, log: app.log }),
   },
-  { concurrency: 2 },
+  { concurrency: 1 },
 );
 app.log.info(llm.available ? `AI provider: ${llm.name}` : 'AI disabled: no provider configured');
 app.log.info('Topic generation worker started');

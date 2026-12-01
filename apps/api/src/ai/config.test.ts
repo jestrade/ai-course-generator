@@ -22,7 +22,21 @@ describe('loadAiConfig', () => {
       provider: 'ollama',
       baseUrl: 'http://localhost:11434',
       model: 'some-local-model',
+      numCtx: 8192,
+      keepAlive: '30m',
     });
+  });
+
+  it('reads the Ollama context size and keep-alive', () => {
+    expect(loadAiConfig({ ...ollama, OLLAMA_NUM_CTX: '4096', OLLAMA_KEEP_ALIVE: '1h' })).toMatchObject({
+      numCtx: 4096,
+      keepAlive: '1h',
+    });
+  });
+
+  it('rejects an invalid OLLAMA_NUM_CTX', () => {
+    expect(() => loadAiConfig({ ...ollama, OLLAMA_NUM_CTX: 'abc' })).toThrow(/OLLAMA_NUM_CTX/);
+    expect(() => loadAiConfig({ ...ollama, OLLAMA_NUM_CTX: '0' })).toThrow(/OLLAMA_NUM_CTX/);
   });
 
   it('refuses to start when both are configured without AI_PROVIDER', () => {

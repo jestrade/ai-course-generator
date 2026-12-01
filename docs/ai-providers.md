@@ -10,6 +10,8 @@ The API generates course content with an AI model. The provider is chosen by env
 | `GEMINI_MODEL` | The Gemini model to call. |
 | `OLLAMA_BASE_URL` | Enables Ollama, for example `http://localhost:11434`. Needs `OLLAMA_MODEL` as well. |
 | `OLLAMA_MODEL` | The Ollama model to call (it must already be pulled). |
+| `OLLAMA_NUM_CTX` | Ollama context window in tokens. Defaults to `8192`. |
+| `OLLAMA_KEEP_ALIVE` | How long Ollama keeps the model loaded, such as `30m`, `1h` or `-1`. Defaults to `30m`. |
 | `AI_PROVIDER` | `gemini` or `ollama`. Required only when both providers are configured. |
 
 Blank values count as unset, so the empty lines in `.env.example` do nothing until filled in.

@@ -12,6 +12,8 @@ export interface PgBossQueueOptions {
   schema?: string;
   retryLimit?: number;
   retryDelaySeconds?: number;
+  /** How long a lesson job may run before pg-boss expires it. */
+  contentExpireSeconds?: number;
   onError?: (error: Error) => void;
 }
 
@@ -34,13 +36,17 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
   await boss.start();
 
   for (const queueName of [TOPIC_CONTENT_QUEUE, TOPIC_QUIZ_QUEUE]) {
-    if (!(await boss.getQueue(queueName))) {
-      await boss.createQueue(queueName, {
-        retryLimit: options.retryLimit ?? 3,
-        retryDelay: options.retryDelaySeconds ?? 10,
-        retryBackoff: true,
-      });
-    }
+    const queueOptions = {
+      retryLimit: options.retryLimit ?? 3,
+      retryDelay: options.retryDelaySeconds ?? 10,
+      retryBackoff: true,
+      // Lesson jobs wait behind other AI calls, so they get longer than pg-boss's 15 minute default.
+      ...(queueName === TOPIC_CONTENT_QUEUE
+        ? { expireInSeconds: options.contentExpireSeconds ?? 1800 }
+        : {}),
+    };
+    if (await boss.getQueue(queueName)) await boss.updateQueue(queueName, queueOptions);
+    else await boss.createQueue(queueName, queueOptions);
   }
 
   return {
@@ -57,7 +63,7 @@ export async function createPgBossQueue(options: PgBossQueueOptions): Promise<Pg
         includeMetadata: true,
         batchSize: 1,
         pollingIntervalSeconds: opts.pollingIntervalSeconds ?? 2,
-        localConcurrency: opts.concurrency ?? 2,
+        localConcurrency: opts.concurrency ?? 1,
       } as const;
       // No explicit type arguments: they would stop TypeScript inferring `includeMetadata: true`.
       for (const [queueName, handler] of [
