@@ -1,4 +1,4 @@
-import type { CourseStatus, Level, QuizQuestion, QuizStatus, Section, TopicStatus } from '@coursegen/shared';
+import type { ContentLanguage, CourseStatus, Level, QuizQuestion, QuizStatus, Section, TopicStatus } from '@coursegen/shared';
 import { isUuid } from '../db/ids';
 import type { Pool } from '../db/pool';
 import { withTransaction } from '../db/transaction';
@@ -14,6 +14,9 @@ export interface QuizJobContext {
   generation: number;
   courseTitle: string | null;
   level: Level;
+  /** Null for a course made before languages existed. */
+  language: ContentLanguage | null;
+  categoryName: string;
 }
 
 export interface QuizStore {
@@ -39,10 +42,11 @@ export function createQuizStore(pool: Pool): QuizStore {
       const { rows } = await pool.query<QuizJobContext>(
         `select q.status as "quizStatus", t.status as "lessonStatus", t.sections,
                 t.title as "topicTitle", t.course_id as "courseId", c.status as "courseStatus",
-                c.retry_count as "generation", c.title as "courseTitle", c.level
+                c.retry_count as "generation", c.title as "courseTitle", c.level, c.language, k.name as "categoryName"
          from topic_quizzes q
          join topics t on t.id = q.topic_id
          join courses c on c.id = t.course_id
+         join categories k on k.id = c.category_id
          where q.topic_id = $1`,
         [topicId],
       );

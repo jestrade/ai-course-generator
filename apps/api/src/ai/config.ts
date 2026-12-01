@@ -3,7 +3,7 @@ export type AiConfig =
   | { provider: 'gemini'; apiKey: string; model: string }
   | { provider: 'ollama'; baseUrl: string; model: string; numCtx: number; keepAlive: string };
 
-const DEFAULT_OLLAMA_NUM_CTX = 8192;
+export const DEFAULT_OLLAMA_NUM_CTX = 16384;
 const DEFAULT_OLLAMA_KEEP_ALIVE = '30m';
 
 type Raw = Record<string, string | undefined>;

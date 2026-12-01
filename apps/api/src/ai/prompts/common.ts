@@ -17,11 +17,19 @@ const LANGUAGE_RULES: Record<ContentLanguage, string> = {
   es: 'Write everything in Spanish.',
 };
 
-/** `null` is a course made before languages existed: it follows the language of the idea. */
-export function writingRules(level: Level, category: string, language: ContentLanguage | null): string {
+/**
+ * `null` is a course made before languages existed: it follows the language of `reference`, the
+ * text the prompt starts from (the idea for proposals, the lesson for quizzes).
+ */
+export function writingRules(
+  level: Level,
+  category: string,
+  language: ContentLanguage | null,
+  reference: 'idea' | 'lesson' = 'idea',
+): string {
   return [
     `Audience: ${level} learners. Category: ${category}.`,
-    language === null ? 'Write in the same language as the idea.' : LANGUAGE_RULES[language],
+    language === null ? `Write in the same language as the ${reference}.` : LANGUAGE_RULES[language],
     'Write text sections as plain text: no HTML, no markdown, no links.',
   ].join('\n');
 }

@@ -68,6 +68,22 @@ describe('topic quiz job', () => {
     expect(await status()).toBe('ready');
   });
 
+  it('passes the course language and category to the prompt', async () => {
+    const { courseId, topicIds } = await createCourseFixture(db.pool, {
+      status: 'generating',
+      language: 'es',
+      categoryName: 'Design',
+    });
+    for (const topicId of topicIds) await topics.markReady(topicId, [{ type: 'text', text: 'Lesson text' }]);
+    const { llm, handle } = handlerWith();
+    llm.reply({ questions });
+    await handle({ topicId: topicIds[0]!, generation: 0, isLastAttempt: false });
+    expect(courseId).toBeTruthy();
+    expect(llm.prompts[0]).toContain('Write everything in Spanish.');
+    expect(llm.prompts[0]).toContain('Category: Design');
+    expect(llm.prompts[0]).toContain('["Verdadero", "Falso"]');
+  });
+
   it('skips a job from an earlier generation run without writing', async () => {
     const { courseId, topicIds, status, quizStatus } = await courseWithReadyLessons();
     await courses.transition(courseId, ['generating'], 'failed');

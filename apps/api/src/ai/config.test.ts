@@ -22,7 +22,7 @@ describe('loadAiConfig', () => {
       provider: 'ollama',
       baseUrl: 'http://localhost:11434',
       model: 'some-local-model',
-      numCtx: 8192,
+      numCtx: 16384,
       keepAlive: '30m',
     });
   });

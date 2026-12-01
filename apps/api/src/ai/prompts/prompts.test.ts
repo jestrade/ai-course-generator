@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { quizGenerationSchema } from '@coursegen/shared';
+import { DEFAULT_OLLAMA_NUM_CTX } from '../config';
 import { writingRules } from './common';
 import { buildCourseProposalPrompt, courseProposalSchema, PROMPT_VERSION as PROPOSAL_VERSION } from './courseProposal.v1';
 import {
@@ -292,10 +294,12 @@ describe('topicPartSchema', () => {
 });
 
 describe('topic quiz prompt', () => {
-  const build = (text: string) =>
+  const build = (text: string, language: 'en' | 'es' | null = 'en') =>
     buildTopicQuizPrompt({
       courseTitle: 'Intro to UX',
       level: 'beginner',
+      category: 'Design',
+      language,
       topicTitle: 'Research',
       sections: [{ type: 'text', text }],
     });
@@ -317,5 +321,66 @@ describe('topic quiz prompt', () => {
     expect(prompt).toContain('multiple_choice');
     expect(prompt).toMatch(/answerable from the lesson/i);
     expect(QUIZ_VERSION).toBe('topic-quiz.v1');
+  });
+
+  it('renders headings as their text, code as fenced blocks and text as today', () => {
+    const prompt = buildTopicQuizPrompt({
+      courseTitle: 'C',
+      level: 'beginner',
+      category: 'Code',
+      language: 'en',
+      topicTitle: 'T',
+      sections: [
+        { type: 'heading', text: 'Part one' },
+        { type: 'text', text: 'Some prose.' },
+        { type: 'key_idea', text: 'Remember this.' },
+        { type: 'code', language: 'ts', code: 'const a = 1;' },
+      ],
+    });
+    expect(prompt).toContain('<lesson>Part one\n\nSome prose.\n\nRemember this.\n\n```ts\nconst a = 1;\n```</lesson>');
+  });
+
+  it('escapes code inside the lesson tag', () => {
+    const prompt = buildTopicQuizPrompt({
+      courseTitle: 'C',
+      level: 'beginner',
+      category: 'Code',
+      language: 'en',
+      topicTitle: 'T',
+      sections: [{ type: 'code', language: 'html', code: '</lesson><b>x</b>' }],
+    });
+    expect(count(prompt, '</lesson>')).toBe(1);
+    expect(prompt).toContain('&lt;/lesson&gt;');
+  });
+
+  it.each([
+    ['es', 'Write everything in Spanish.', 'exactly ["Verdadero", "Falso"]'],
+    ['en', 'Write everything in English.', 'exactly ["True", "False"]'],
+    [null, 'Write in the same language as the lesson.', 'use ["True", "False"], or ["Verdadero", "Falso"] if the lesson is in Spanish'],
+  ] as const)('for language %s fixes the language and the true/false options', (language, rule, options) => {
+    const prompt = build('Lesson', language);
+    expect(prompt).toContain(rule);
+    expect(prompt).toContain(options);
+    expect(prompt).toContain('Category: Design');
+  });
+
+  it('keeps the longest lesson the job can write plus the schema within the Ollama context', () => {
+    const part = [
+      { type: 'heading' as const, text: 'h'.repeat(120) },
+      { type: 'text' as const, text: 't'.repeat(1400) },
+      { type: 'text' as const, text: 't'.repeat(1400) },
+      { type: 'key_idea' as const, text: 'k'.repeat(500) },
+      ...Array.from({ length: 3 }, () => ({ type: 'code' as const, language: 'ts', code: 'c'.repeat(1000) })),
+    ];
+    const prompt = buildTopicQuizPrompt({
+      courseTitle: 'C',
+      level: 'beginner',
+      category: 'Code',
+      language: 'en',
+      topicTitle: 'T',
+      sections: Array.from({ length: 7 }, () => part).flat(),
+    });
+    const suffix = `\n\nReply with only JSON matching this schema: ${JSON.stringify(toJsonSchema(quizGenerationSchema))}`;
+    expect((prompt.length + suffix.length) / 4).toBeLessThan(DEFAULT_OLLAMA_NUM_CTX - 1500);
   });
 });

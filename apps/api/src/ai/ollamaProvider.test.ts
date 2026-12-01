@@ -44,7 +44,7 @@ describe('createOllamaProvider', () => {
     const body = JSON.parse(String(init?.body));
     expect(body).toMatchObject({ model: 'test-model', stream: false });
     expect(body.format).toMatchObject({ type: 'object' });
-    expect(body.options).toEqual({ num_ctx: 8192 });
+    expect(body.options).toEqual({ num_ctx: 16384 });
     expect(body.keep_alive).toBe('30m');
     expect(body.messages).toHaveLength(1);
     expect(body.messages[0].role).toBe('user');

@@ -44,6 +44,8 @@ export function createTopicQuizHandler(deps: {
         buildTopicQuizPrompt({
           courseTitle: found.courseTitle ?? '',
           level: found.level,
+          category: found.categoryName,
+          language: found.language,
           topicTitle: found.topicTitle,
           sections: found.sections,
         }),

@@ -100,6 +100,8 @@ describe('quiz store', () => {
       generation: 0,
       courseTitle: 'Course',
       level: 'beginner',
+      categoryName: expect.any(String),
+      language: null,
     });
   });
 

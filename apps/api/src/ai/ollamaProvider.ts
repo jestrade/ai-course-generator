@@ -1,3 +1,4 @@
+import { DEFAULT_OLLAMA_NUM_CTX } from './config';
 import { postJson } from './http';
 import { toJsonSchema } from './jsonSchema';
 import { AiGenerationError, type LlmProvider } from './provider';
@@ -15,7 +16,6 @@ export interface OllamaOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 120_000;
-const DEFAULT_NUM_CTX = 8192;
 const DEFAULT_KEEP_ALIVE = '30m';
 
 /** Adapts Ollama's /api/chat structured-output mode to LlmProvider. */
@@ -40,7 +40,7 @@ export function createOllamaProvider(options: OllamaOptions): LlmProvider {
             model: options.model,
             stream: false,
             format: jsonSchema,
-            options: { num_ctx: options.numCtx ?? DEFAULT_NUM_CTX },
+            options: { num_ctx: options.numCtx ?? DEFAULT_OLLAMA_NUM_CTX },
             keep_alive: options.keepAlive ?? DEFAULT_KEEP_ALIVE,
             messages: [{ role: 'user', content }],
           },
