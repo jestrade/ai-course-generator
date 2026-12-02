@@ -63,6 +63,7 @@ npm run ai:smoke --workspace apps/api
 | Command | What it does |
 |---|---|
 | `npm run dev` | API (port 3000) and web app (port 5173) with reload |
+| `npm start` | API and web app without API reload; if port 3000 (`PORT`) or 5173 (`WEB_PORT`) is busy, each moves to the next free port and the printed URLs show where. When the web port moves, a local `APP_BASE_URL` follows it, so Google sign-in needs that redirect URI registered too. |
 | `npm test` | Every unit and integration test (needs PostgreSQL, see below) |
 | `npm run typecheck` | TypeScript checks for every workspace |
 | `npm run check:browser` | Playwright browser checks of the web app (installed Google Chrome, mocked API) |
