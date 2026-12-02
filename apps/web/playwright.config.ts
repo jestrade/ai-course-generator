@@ -1,5 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The README screenshot spec only runs when named on the command line
+// (`npm run check:browser -- readme-screenshots`); workers inherit this flag.
+if (process.argv.some((arg) => arg.includes('readme-screenshots'))) process.env.README_SCREENSHOTS = '1';
+
 /**
  * Browser checks. Run them with `npm run check:browser` from the repo root: that exact command is
  * excluded from the Claude Code sandbox, so headless Chrome can start.

@@ -2,6 +2,30 @@
 
 Creators describe a course idea, an AI model proposes a title and topics, the creator refines the outline by chat, and the app generates every topic's lesson in the background. Students browse a public catalog by level and category, read topics in order, track their progress, and earn stars and badges.
 
+## Screenshots
+
+**Learners** browse the catalog, follow a course topic by topic, read each lesson one part at a time, and check what they learned with a short quiz.
+
+| Catalog | Course |
+|---|---|
+| ![Course catalog with level and category filters](docs/screenshots/catalog.png) | ![Course page with a finished, a current and a locked topic](docs/screenshots/course.png) |
+| **Reader** | **Quiz results** |
+| ![Lesson reader with a key idea callout](docs/screenshots/reader.png) | ![Quiz results with right and wrong answers explained](docs/screenshots/quiz-results.png) |
+
+| Achievements | Reader on a phone |
+|---|---|
+| ![Stars, completed courses and badges](docs/screenshots/achievements.png) | <img src="docs/screenshots/reader-mobile.png" alt="Lesson reader on a phone, with the navigation at the bottom" width="260"> |
+
+**Creators** refine the AI-suggested outline by chat, then review the generated lessons and quizzes before publishing. **Admins** manage roles and accounts.
+
+| Outline chat | Review and publish |
+|---|---|
+| ![Suggested outline and the chat that refines it](docs/screenshots/creator-outline.png) | ![Generated course ready to publish, with one topic expanded](docs/screenshots/creator-preview.png) |
+| **User administration** | |
+| ![Users list with role and enabled controls](docs/screenshots/admin-users.png) | |
+
+The screenshots come from the web app with a mocked API. To refresh them after a UI change, run `npm run check:browser -- readme-screenshots`; it rewrites the images in `docs/screenshots/`.
+
 ## Roles
 
 | Role | Can |
@@ -52,6 +76,8 @@ Requirements: Node.js 22 or newer, and PostgreSQL 17 or newer (Docker is the eas
 
    Open http://localhost:5173. The web dev server proxies `/api` and `/auth` to the API on port 3000. Migrations run automatically when the API starts.
 
+   If port 3000 or 5173 is already taken, use `npm start` instead. It moves each app to the next free port and prints the URLs it picked.
+
 To check that your AI provider answers, run:
 
 ```bash
@@ -66,7 +92,8 @@ npm run ai:smoke --workspace apps/api
 | `npm start` | API and web app without API reload; if port 3000 (`PORT`) or 5173 (`WEB_PORT`) is busy, each moves to the next free port and the printed URLs show where. When the web port moves, a local `APP_BASE_URL` follows it, so Google sign-in needs that redirect URI registered too. |
 | `npm test` | Every unit and integration test (needs PostgreSQL, see below) |
 | `npm run typecheck` | TypeScript checks for every workspace |
-| `npm run check:browser` | Playwright browser checks of the web app (installed Google Chrome, mocked API) |
+| `npm run check:browser` | Playwright browser checks of the web app (installed Google Chrome, mocked API). Stop any running web dev server first: Vite allows only one per project. |
+| `npm run check:browser -- readme-screenshots` | Recaptures the README screenshots into `docs/screenshots/` |
 | `npm run ai:smoke --workspace apps/api` | One real call to the configured AI provider |
 | `npm run test:db --workspace apps/api` | A throwaway PostgreSQL on port 54329, for running tests without Docker |
 
@@ -92,6 +119,7 @@ apps/api/            Fastify API, migrations, background worker
 apps/web/            React app (pages under src/pages, Playwright checks under e2e/)
 packages/shared/     zod schemas shared by the API and the web app
 docs/                API guides, design documents and implementation plans
+  screenshots/       README screenshots (see Screenshots)
 ```
 
 ## Documentation
